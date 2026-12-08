@@ -16,7 +16,9 @@
 //   bottom   under the terminals (the "center" column, after "main")
 // Panels in the sidebar and the docks stack top to bottom and share the
 // height; under the terminals each has its own height. A dock holding only
-// closed panels becomes a 44 px rail of icons.
+// closed panels becomes a 44 px rail of icons. Files or Changes at the top
+// of the right dock is "lifted": its title row is drawn in the tab bar (by
+// ntamas-tabs) instead, and closed it shrinks to nothing under that title.
 // Plus `flip`: the sidebar on the right edge of the window.
 
 export const UNITS = ["spaces", "agents", "files", "changes"];
@@ -85,9 +87,23 @@ export function move(arr, unit, slot, at = null) {
   return next;
 }
 
-/** Closed: collapsed to its title row. */
+/** Closed: collapsed to its title row (or to nothing when lifted). */
 export function isClosed(node) {
-  return Boolean(node) && node.size?.px === STRIP && node.max === STRIP;
+  return Boolean(node) && (node.size?.px === STRIP || node.size?.px === 0) && node.max === node.size.px;
+}
+
+function liftable(arr, closed) {
+  const units = arr.slots.right ?? [];
+  const first = units[0];
+  if (!CLOSABLE.includes(first)) return null;
+  if (units.every((u) => CLOSABLE.includes(u) && closed[u])) return null; // a rail
+  return first;
+}
+
+/** Files or Changes when it is at the top of an open right dock: its title goes in the tab bar. */
+export function liftedUnit(tree) {
+  if (find(tree, "panel")) return null;
+  return liftable(readArrangement(tree), readClosed(tree));
 }
 
 /** Which panels are closed now. The older "panel" counts as both, closed when hidden. */
@@ -103,21 +119,23 @@ export function readClosed(tree) {
   return out;
 }
 
-/** "full", "strip" (closed: title row only) or "rail" (closed, in a dock of only closed panels: an icon). */
+/** "full", "strip" (closed: title row only), "lifted" (closed, title in the tab bar) or "rail" (closed, in a dock of only closed panels: an icon). */
 export function unitMode(tree, unit) {
   const arr = readArrangement(tree);
   const closed = readClosed(tree);
   if (!CLOSABLE.includes(unit) || !closed[unit]) return "full";
+  if (liftable(arr, closed) === unit) return "lifted";
   const slot = slotOf(arr, unit);
   if ((slot === "left" || slot === "right") && arr.slots[slot].every((u) => CLOSABLE.includes(u) && closed[u])) return "rail";
   return "strip";
 }
 
-function placeUnit(node, unit, slot, closed, wasBottom) {
+function placeUnit(node, unit, slot, closed, wasBottom, lifted) {
   if (closed) {
-    node.size = { px: STRIP };
-    node.min = STRIP;
-    node.max = STRIP;
+    const px = lifted ? 0 : STRIP;
+    node.size = { px };
+    node.min = px;
+    node.max = px;
     return node;
   }
   if (slot === "bottom") {
@@ -184,8 +202,9 @@ export function applyArrangement(tree, arr, closed = {}) {
   const left = find(t, "dock-left")?.node ?? dock("dock-left");
   const right = find(t, "dock-right")?.node ?? dock("dock-right");
 
+  const lifted = liftable(arr, shut);
   const put = (slot) => (arr.slots[slot] ?? []).filter((u) => nodes[u])
-    .map((u) => placeUnit(nodes[u], u, slot, CLOSABLE.includes(u) && shut[u], slotOf(now, u) === "bottom"));
+    .map((u) => placeUnit(nodes[u], u, slot, CLOSABLE.includes(u) && shut[u], slotOf(now, u) === "bottom", slot === "right" && u === lifted));
   lists.children = put("sidebar");
   if (lists.children.length) delete lists.hidden; else lists.hidden = true;
   left.children = put("left");

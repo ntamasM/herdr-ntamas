@@ -50,8 +50,8 @@ const icon = (name) => readFileSync(join(mods, "panel-arrange", "icons", `${name
 const chrome = (unit, label, glyph) => `// The collapse button, the icon rail and the switch between them, for the ${label} panel.
 import { div, svg } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { layout, run, theme } from "herdr";
-import { unitMode, setClosed } from "./arrange.js";
+import { layout, run, theme, shared, setShared } from "herdr";
+import { unitMode, setClosed, liftedUnit } from "./arrange.js";
 
 const UNIT = "${unit}";
 const LABEL = "${label}";
@@ -75,6 +75,24 @@ export function wrap(view, cx) {
       .child(svg(GLYPH).size(15)));
 }
 
+/** At the top of the right dock the tab bar draws this panel's title row. */
+export function lifted() {
+  return liftedUnit(layout()) === UNIT;
+}
+
+/** What the tab bar needs for that title (only written when it changes). */
+export function publish(value) {
+  const key = "ntamas.title." + UNIT;
+  if (JSON.stringify(shared(key) ?? null) !== JSON.stringify(value)) setShared(key, value);
+}
+
+/** Runs \`action\` once each time the tab bar's back arrow is clicked. */
+export function onBack(view, action) {
+  const n = shared("ntamas.back." + UNIT) ?? 0;
+  if (view.__back === undefined) view.__back = n;
+  else if (view.__back !== n) { view.__back = n; action(); }
+}
+
 /** The chevron at the start of the title row: › closed, ⌄ open. */
 export function collapseButton() {
   const t = theme();
@@ -87,10 +105,17 @@ export function collapseButton() {
 }
 `;
 
-function panelPatch(unit, label) {
+function panelPatch(unit, label, publish) {
   return (text, where) => {
-    text = patch(text, `import { View`, `import { wrap as __wrap, collapseButton as __collapseButton } from "./chrome.js";\nimport { View`, where);
-    text = patch(text, `  render(cx) {`, `  render(cx) { return __wrap(this, cx); }\n\n  __render(cx) {`, where);
+    text = patch(text, `import { View`, `import { wrap as __wrap, collapseButton as __collapseButton, lifted as __lifted, publish as __publish, onBack as __onBack } from "./chrome.js";
+import { View`, where);
+    text = patch(text, `  render(cx) {`, `  render(cx) { return __wrap(this, cx); }
+
+  __render(cx) {`, where);
+    text = patch(text, `const bare = props()?.bare === true;`, `const bare = props()?.bare === true;
+    ${publish}`, where);
+    // Lifted: the tab bar draws the title row, so this one takes no room.
+    text = patch(text, `.child(h_flex().h(bare ? 32 : 42).flex_none()`, `.child(h_flex().h(__lifted() ? 0 : bare ? 32 : 42).overflow_hidden().flex_none()`, where);
     text = patch(text, `.child((bare ? div().font_medium() : div().font_semibold()).child("${label}"))`,
       `.child(__collapseButton()).child((bare ? div().font_medium() : div().font_semibold()).child("${label}"))`, where);
     return text;
@@ -100,12 +125,12 @@ function panelPatch(unit, label) {
 const chevrons = [["icons/chevron-down.svg", icon("chevron-down")], ["icons/chevron-right.svg", icon("chevron-right")], ["icons/LICENSE-Lucide.txt", readFileSync(join(mods, "panel-arrange", "icons", "LICENSE-Lucide.txt"), "utf8")]];
 
 cloneMod("files", "files-panel", {
-  patchMain: panelPatch("files", "Files"),
+  patchMain: panelPatch("files", "Files", `__publish({ label: this.file ?? this.root?.split(/[\\\\/]/).pop() ?? "", back: Boolean(this.file) }); __onBack(this, () => this.show(null));`),
   extra: [["arrange.js", arrangeCopy], ["chrome.js", chrome("files", "Files", "mods/files/file.svg")], ...chevrons,
     ["mod.json", JSON.stringify({ place: "none", title: "Files (movable panel)" }) + "\n"]],
 });
 cloneMod("changes", "changes-panel", {
-  patchMain: panelPatch("changes", "Changes"),
+  patchMain: panelPatch("changes", "Changes", `__publish({ count: this.files.length, add, del });`),
   extra: [["arrange.js", arrangeCopy], ["chrome.js", chrome("changes", "Changes", "mods/changes/changes.svg")], ...chevrons,
     ["mod.json", JSON.stringify({ place: "none", title: "Changes (movable panel)" }) + "\n"]],
 });
@@ -114,8 +139,16 @@ cloneMod("sheet-tabs", "ntamas-tabs", {
     text = patch(text, `const enabled = shared("workspace.panels") ?? ["files", "changes"];`,
       `const enabled = []; // ntamas: Files and Changes are movable panels with their own buttons`, where);
     text = patch(text, `this.syncPanel(space, panel, body, enabled, cx);`, `/* ntamas: the old Files / Changes panel is gone, nothing to sync */`, where);
+    // The title of the panel at the top of the right dock goes in the tab bar, right above the dock.
+    text = patch(text, `import { View`, `import { liftInfo as __liftInfo, liftTitle as __liftTitle } from "./lift.js";\nimport { View`, where);
+    text = patch(text, `const enabled = []; // ntamas`, `const __lift = __liftInfo(root);\n    const enabled = []; // ntamas`, where);
+    // Its room: from the dock's left edge to the window buttons.
+    text = patch(text, `const tabWidth = tabRoom - (`,
+      `const __liftW = __lift ? Math.max(0, __lift.outer - right - (w?.buttons ? captionWidth + (compact ? 0 : 16) : 0)) : 0;\n    const tabWidth = tabRoom - __liftW - (`, where);
+    text = patch(text, `.child(div().flex_1())`, `.child(div().flex_1()).when(__liftW > 0, el => el.child(__liftTitle(__lift, __liftW, t)))`, where);
     return text;
   },
-  extra: [["mod.json", JSON.stringify({ place: "none", title: "Tab bar (no Files / Changes buttons)" }) + "\n"]],
+  extra: [["arrange.js", arrangeCopy], ["lift.js", "// Generated copy of ntamas-layout/mods/panel-arrange/lift.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "lift.js"), "utf8")], ...chevrons,
+    ["mod.json", JSON.stringify({ place: "none", title: "Tab bar (no Files / Changes buttons)" }) + "\n"]],
 });
 for (const f of ["foot-left.svg", "foot-right.svg", "preview.svg"]) rmSync(join(mods, "ntamas-tabs", f), { force: true });

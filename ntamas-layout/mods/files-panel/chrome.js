@@ -1,8 +1,8 @@
 // The collapse button, the icon rail and the switch between them, for the Files panel.
 import { div, svg } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { layout, run, theme } from "herdr";
-import { unitMode, setClosed } from "./arrange.js";
+import { layout, run, theme, shared, setShared } from "herdr";
+import { unitMode, setClosed, liftedUnit } from "./arrange.js";
 
 const UNIT = "files";
 const LABEL = "Files";
@@ -24,6 +24,24 @@ export function wrap(view, cx) {
       .tooltip("Open " + LABEL)
       .on_click((_e, cx) => { cx.stop_propagation(); toggle(); })
       .child(svg(GLYPH).size(15)));
+}
+
+/** At the top of the right dock the tab bar draws this panel's title row. */
+export function lifted() {
+  return liftedUnit(layout()) === UNIT;
+}
+
+/** What the tab bar needs for that title (only written when it changes). */
+export function publish(value) {
+  const key = "ntamas.title." + UNIT;
+  if (JSON.stringify(shared(key) ?? null) !== JSON.stringify(value)) setShared(key, value);
+}
+
+/** Runs `action` once each time the tab bar's back arrow is clicked. */
+export function onBack(view, action) {
+  const n = shared("ntamas.back." + UNIT) ?? 0;
+  if (view.__back === undefined) view.__back = n;
+  else if (view.__back !== n) { view.__back = n; action(); }
 }
 
 /** The chevron at the start of the title row: › closed, ⌄ open. */

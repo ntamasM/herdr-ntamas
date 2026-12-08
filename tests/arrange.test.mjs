@@ -99,3 +99,22 @@ test("does not change its input", () => {
   applyArrangement(base, move(DEFAULT, "files", "left"), { files: false });
   assert.equal(JSON.stringify(base), before);
 });
+
+test("Files or Changes at the top of the right dock is lifted into the tab bar", async () => {
+  const { liftedUnit } = await import("../ntamas-layout/mods/panel-arrange/arrange.js");
+  const open = applyArrangement(base, DEFAULT, { files: false, changes: false });
+  assert.equal(liftedUnit(open), "files");
+  assert.equal(unitMode(open, "files"), "full");
+  // Closed while lifted: no strip, its title stays in the tab bar.
+  const shut = setClosed(open, "files", true);
+  assert.equal(unitMode(shut, "files"), "lifted");
+  assert.equal(at(shut, "files").size.px, 0);
+  assert.equal(readClosed(shut).files, true);
+  // Moved elsewhere it becomes a normal strip again.
+  const moved = applyArrangement(shut, move(DEFAULT, "files", "bottom"));
+  assert.equal(at(moved, "files").size.px, 34);
+  assert.equal(liftedUnit(moved), "changes");
+  // A rail (all closed) or Spaces on top: nothing lifted.
+  assert.equal(liftedUnit(base), null);
+  assert.equal(liftedUnit(applyArrangement(open, move(DEFAULT, "spaces", "right", 0))), null);
+});
