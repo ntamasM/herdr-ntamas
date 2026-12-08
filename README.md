@@ -5,7 +5,7 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app. Each top-level 
 | Entry | Type | What it does |
 |---|---|---|
 | [`path-picker`](path-picker/) | mod | A Warp-style folder dropdown for a terminal: search, browse, and `cd` with one click or key. |
-| [`ntamas-layout`](ntamas-layout/) | layout + mods | Herdr's default layout where panels can be moved: drag Spaces, Agents and Files & Changes to the sidebar, left/right of the terminals or under them, and the sidebar to either side (`Ctrl+Shift+A`, or the layout button in a pane header). Each pane header also gets a folder chip that opens `path-picker`. |
+| [`ntamas-layout`](ntamas-layout/) | layout + mods | Herdr's default layout where panels can be moved: drag Spaces, Agents and Files & Changes to the sidebar, left/right of the terminals or under them, and the sidebar to either side (`Ctrl+Shift+A`, or the layout button in a pane header). The Files / Changes buttons move with their panel. Each pane header also gets a folder chip that opens `path-picker`. |
 
 Built and tested on Herdr 0.1.20 / herdr-core 0.1.23, Windows 11. The code also covers macOS/Linux and remote machines (POSIX shells), but those paths are untested.
 
@@ -22,7 +22,7 @@ Or by hand, from a clone of this repo:
 cp -R path-picker/mods/path-picker ~/.config/herdr-app/mods/
 herdr-app check ~/.config/herdr-app/mods/path-picker
 # the layout (needs path-picker)
-cp -R ntamas-layout/mods/ntamas-pane ntamas-layout/mods/panel-arrange ~/.config/herdr-app/mods/
+cp -R ntamas-layout/mods/ntamas-pane ntamas-layout/mods/ntamas-tabs ntamas-layout/mods/panel-arrange ~/.config/herdr-app/mods/
 cp ntamas-layout/layouts/ntamas.json ~/.config/herdr-app/layouts/
 herdr-app do layout.switch '{"name":"ntamas"}'
 ```

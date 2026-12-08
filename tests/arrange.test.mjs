@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readArrangement, applyArrangement, move, find, DEFAULT, sameArrangement } from "../ntamas-layout/mods/panel-arrange/arrange.js";
+import { readArrangement, applyArrangement, move, find, DEFAULT, sameArrangement, setPanelClosed, isClosed } from "../ntamas-layout/mods/panel-arrange/arrange.js";
 
 const base = JSON.parse(readFileSync(new URL("../ntamas-layout/layouts/ntamas.json", import.meta.url), "utf8"));
 
@@ -12,17 +12,45 @@ test("reads the shipped arrangement", () => {
 });
 
 test("moves Files & Changes under the terminals and back", () => {
+  // The shipped panel starts closed (hidden by the tab bar).
   const arr = move(readArrangement(base), "panel", "bottom");
   const t = applyArrangement(base, arr);
   assert.deepEqual(ids(find(t, "sheet").node), ["center"]);
   assert.deepEqual(ids(find(t, "center").node), ["main", "panel"]);
   const panel = find(t, "panel").node;
-  assert.equal(panel.size.px, 300);
-  assert.ok(find(t, "panel-body"), "the stack the tab bar switches survives");
+  assert.deepEqual(ids(panel), ["panel-head", "panel-body"], "carries its own Files / Changes header");
+  assert.equal(panel.hidden, undefined, "never hidden away from the right: it collapses instead");
+  assert.equal(find(t, "panel-body").node.hidden, true);
+  assert.equal(panel.size.px, 34);
   assert.ok(sameArrangement(readArrangement(t), arr));
-  const back = applyArrangement(t, DEFAULT);
+
+  const open = setPanelClosed(t, false);
+  assert.equal(find(open, "panel").node.size.px, 300);
+  assert.equal(find(open, "panel-body").node.hidden, undefined);
+  assert.equal(isClosed(find(open, "panel").node), false);
+
+  const shut = setPanelClosed(open, true);
+  assert.equal(find(shut, "panel").node.size.px, 34);
+  const reopened = setPanelClosed(shut, false, { px: 410 });
+  assert.equal(find(reopened, "panel").node.size.px, 410, "opens at the size it had");
+
+  const back = applyArrangement(open, DEFAULT);
   assert.ok(sameArrangement(readArrangement(back), DEFAULT));
-  assert.equal(find(back, "panel").node.size.px, 368);
+  const right = find(back, "panel").node;
+  assert.deepEqual(ids(right), ["panel-body"], "the tab bar's buttons take over again");
+  assert.equal(right.hidden, undefined, "open stays open");
+  assert.equal(right.size.px, 368);
+  assert.equal(find(applyArrangement(shut, DEFAULT), "panel").node.hidden, true, "closed stays closed");
+});
+
+test("left of the terminals a closed panel is a rail of header", () => {
+  const t = applyArrangement(base, move(DEFAULT, "panel", "left"));
+  const panel = find(t, "panel").node;
+  assert.equal(panel.size.px, 44);
+  assert.deepEqual(find(t, "panel-head").node.size, { weight: 1 });
+  const open = setPanelClosed(t, false);
+  assert.equal(find(open, "panel").node.size.px, 368);
+  assert.deepEqual(find(open, "panel-head").node.size, { px: 34 });
 });
 
 test("spaces to the right, agents left of the terminals, sidebar flipped", () => {

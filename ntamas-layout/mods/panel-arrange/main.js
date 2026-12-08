@@ -11,6 +11,7 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { layout, run, theme, props, closeOverlay } from "herdr";
 import { readArrangement, applyArrangement, move, find, sameArrangement, DEFAULT, LABELS } from "./arrange.js";
+import { PanelHead } from "./head.js";
 
 const ICON = (n) => `mods/panel-arrange/icons/${n}.svg`;
 const UNIT_ICON = { spaces: "layers", agents: "bot", panel: "files" };
@@ -25,6 +26,8 @@ const inside = (e) => {
 
 export default class PanelArrange extends View {
   init(_props, cx) {
+    // The same mod draws the Files / Changes panel's own header (part "head").
+    if (props()?.part === "head") { this.head = new PanelHead(); return; }
     this.drag = null; // { unit, x, y, moved }
     this.over = null; // { slot, at } while dragging a panel; { side } while dragging the sidebar
     this.handle = cx.focus_handle();
@@ -168,6 +171,7 @@ export default class PanelArrange extends View {
   }
 
   render() {
+    if (this.head) return this.head.render();
     const t = theme();
     const arr = this.arrangement();
     const root = v_flex()

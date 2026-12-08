@@ -120,12 +120,21 @@ export function applyArrangement(tree, arr) {
   }
   const main = center.children.find((c) => c.id === "main");
 
-  const put = (slot) => (arr.slots[slot] ?? []).filter((u) => nodes[u]).map((u) => place(nodes[u], u, slot, axisOf(slotOf[u])));
+  // A closed panel keeps its closed state across moves; its collapsed size is
+  // not a size to keep.
+  const closed = nodes.panel ? isClosed(nodes.panel) : false;
+  const was = (u) => (u === "panel" && closed ? null : axisOf(slotOf[u]));
+  const put = (slot) => (arr.slots[slot] ?? []).filter((u) => nodes[u]).map((u) => place(nodes[u], u, slot, was(u)));
   lists.children = put("sidebar");
   lists.hidden = lists.children.length === 0 ? true : undefined;
   if (lists.hidden === undefined) delete lists.hidden;
   sheet.children = [...put("left"), center, ...put("right")];
   center.children = [main, ...put("bottom")];
+
+  if (nodes.panel) {
+    const slot = SLOTS.find((s) => (arr.slots[s] ?? []).includes("panel"));
+    dressPanel(nodes.panel, slot, closed);
+  }
 
   // Sidebar side. The margin ids keep their meaning ("next to the sidebar" /
   // "at the far edge"), because the tab bar shows sheet-left-margin when the
@@ -140,5 +149,81 @@ export function applyArrangement(tree, arr) {
     const mid = body.children.filter((c) => c !== near && c !== far);
     if (near && far) body.children = arr.flip ? [far, ...mid, near] : [near, ...mid, far];
   }
+  return t;
+}
+
+// ---- The Files / Changes panel away from the right edge ----
+//
+// Right of the terminals the panel is Herdr's own: the tab bar's Files and
+// Changes buttons show, switch and hide it (`panel.hidden`). Anywhere else it
+// carries its own header (the panel-arrange mod, part "head") with those buttons, and closing
+// it collapses it to that header instead of hiding it, so the buttons stay
+// where the panel is: a 34 px strip in the sidebar or under the terminals, a
+// 44 px rail left of the terminals.
+
+export const HEAD_ID = "panel-head";
+const HEAD = () => ({ id: HEAD_ID, type: "block", size: { px: 34 }, content: { mod: "panel-arrange", props: { part: "head" } } });
+const STRIP = 34;
+const RAIL = 44;
+
+function bodyOf(panel) {
+  return (panel.children ?? []).find((c) => c.id === "panel-body");
+}
+
+/** Closed: hidden by the tab bar (right), or collapsed to its header (elsewhere). */
+export function isClosed(panel) {
+  return Boolean(panel.hidden) || Boolean(bodyOf(panel)?.hidden);
+}
+
+/** Where the panel is now, or null. */
+export function panelSlot(tree) {
+  const arr = readArrangement(tree);
+  return SLOTS.find((s) => arr.slots[s].includes("panel")) ?? null;
+}
+
+function dressPanel(panel, slot, closed) {
+  const body = bodyOf(panel);
+  const others = (panel.children ?? []).filter((c) => c.id !== HEAD_ID);
+  if (slot === "right") {
+    panel.children = others;
+    if (body) delete body.hidden;
+    if (closed) panel.hidden = true; else delete panel.hidden;
+    return;
+  }
+  const head = (panel.children ?? []).find((c) => c.id === HEAD_ID) ?? HEAD();
+  panel.children = [head, ...others];
+  delete panel.hidden;
+  collapse(panel, slot, closed, null);
+}
+
+function collapse(panel, slot, closed, expandedSize) {
+  const body = bodyOf(panel);
+  const head = panel.children.find((c) => c.id === HEAD_ID);
+  if (body) { if (closed) body.hidden = true; else delete body.hidden; }
+  if (closed) {
+    const px = slot === "left" ? RAIL : STRIP;
+    panel.size = { px };
+    panel.min = px;
+    panel.max = px;
+    // A rail is all header.
+    if (head) head.size = slot === "left" ? { weight: 1 } : { px: STRIP };
+    return;
+  }
+  if (head) head.size = { px: STRIP };
+  if (expandedSize) panel.size = expandedSize;
+  place(panel, "panel", slot, expandedSize ? axisOf(slot) : null);
+}
+
+/**
+ * A new tree with the panel open or collapsed to its header. `expandedSize`
+ * is the size to open it at (what it had before it was collapsed), or null
+ * for the default for where it is. No-op right of the terminals.
+ */
+export function setPanelClosed(tree, closed, expandedSize = null) {
+  const t = clone(tree);
+  const panel = find(t, "panel")?.node;
+  const slot = panelSlot(t);
+  if (!panel || !slot || slot === "right") return t;
+  collapse(panel, slot, closed, expandedSize);
   return t;
 }

@@ -307,7 +307,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "sheet-tabs"
+            "mod": "ntamas-tabs"
           }
         },
         {
