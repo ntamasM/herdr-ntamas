@@ -272,7 +272,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "sheet-side",
+            "mod": "ntamas-side",
             "props": {
               "part": "top"
             }
@@ -296,7 +296,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "sheet-side",
+                "mod": "ntamas-side",
                 "props": {
                   "part": "spaces"
                 }
@@ -310,7 +310,7 @@
               },
               "min": 90,
               "content": {
-                "mod": "sheet-side",
+                "mod": "ntamas-side",
                 "props": {
                   "part": "agents"
                 }
@@ -325,7 +325,7 @@
             "px": 32
           },
           "content": {
-            "mod": "sheet-side",
+            "mod": "ntamas-side",
             "props": {
               "part": "foot"
             }

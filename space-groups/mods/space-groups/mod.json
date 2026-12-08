@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Space groups",
+  "overlay": { "kind": "dialog", "width": 380, "height": 300 },
+  "palette": [{ "title": "New space group…", "command": "mod.open", "args": { "name": "space-groups" }, "words": "group folder spaces section organize" }]
+}

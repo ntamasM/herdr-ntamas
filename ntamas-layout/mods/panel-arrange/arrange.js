@@ -4,7 +4,7 @@
 // (scripts/make-clones.mjs): edit this one.
 //
 // Panels (block ids):
-//   spaces, agents   drawn by Herdr's sheet-side
+//   spaces, agents   drawn by ntamas-side (Herdr's sheet-side with space groups)
 //   files, changes   drawn by files-panel / changes-panel (Herdr's Files and
 //                    Changes with a collapse button); they can be closed:
 //                    collapsed to their 34 px title row
@@ -234,6 +234,13 @@ export function applyArrangement(tree, arr, closed = {}) {
     }
   }
   sheet.children = [left, center, right];
+
+  // The sidebar parts (top, spaces, agents, footer) use the copy with space groups.
+  const walk = (n) => {
+    if (n?.content?.mod === "sheet-side") n.content.mod = "ntamas-side";
+    for (const c of n?.children ?? []) walk(c);
+  };
+  walk(t);
 
   // Layout options written for the older "panel" now style the docks.
   for (const opt of Object.values(t.options ?? {})) {
