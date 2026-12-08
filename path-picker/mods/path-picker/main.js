@@ -13,7 +13,7 @@ import { panes, spaces, focused, props, run, hc, exec, home, appHome, readTextFi
 import { normalize, parent, join, tilde, isWindowsPath, shellKind, quietCdLine, sortNames, filterNames } from "./paths.js";
 
 const ICON = (n) => `mods/path-picker/icons/${n}.svg`;
-// The shell hook (shell/herdr-cd.ps1) marks terminals it runs in, and reads the
+// The shell hooks (shell/herdr-cd.ps1, shell/herdr-cd.zsh) mark terminals it runs in, and reads the
 // folder to go to from a per-terminal file when this chord is pressed.
 const HOOK_KEY = "ctrl-alt-shift-f12";
 const hookFile = (kind, terminal) => join(appHome(), `.path-picker-${kind}-${terminal}`);
@@ -64,7 +64,8 @@ export default class PathPicker extends View {
     if (checking() || !this.dir) { this.loading = false; return; }
     this.load(this.dir, cx);
     this.hooked = false;
-    if (this.t && !this.t.machine && shellKind(this.t.program) === "powershell") {
+    const kind = shellKind(this.t?.program);
+    if (this.t && !this.t.machine && (kind === "powershell" || kind === "posix")) {
       cx.spawn(async () => {
         try { this.hooked = Boolean(await readTextFile(hookFile("shell", this.t.terminal))); } catch {}
       });
@@ -131,7 +132,7 @@ export default class PathPicker extends View {
           await writeTextFile(f, r.path, await readTextFile(f));
           run("terminal.send_key", { keys: HOOK_KEY, terminal: t.terminal });
         } catch {
-          hc(["send", t.terminal, quietCdLine("powershell", r.path)]).catch(() => {});
+          hc(["send", t.terminal, quietCdLine(shellKind(t.program), r.path)]).catch(() => {});
         }
         run("pane.focus", { pane: t.pane });
         this.close();

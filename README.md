@@ -32,18 +32,25 @@ cp ntamas-layout/layouts/ntamas.json ~/.config/herdr-app/layouts/
 herdr-app do layout.switch '{"name":"ntamas"}'
 ```
 
-For Warp-like folder changes in PowerShell (no command flashes on screen), add this to your `$PROFILE` and open a new tab:
+For Warp-like folder changes (no command flashes on screen) in PowerShell, add this to your `$PROFILE` and open a new tab:
 
 ```powershell
 $hp = Join-Path $HOME '.config\herdr-app\mods\path-picker\shell\herdr-cd.ps1'
 if (Test-Path $hp) { . $hp }
 ```
 
-It binds `Ctrl+Alt+Shift+F12` (PSReadLine) and does nothing outside Herdr. Without it the picker still works by typing a line that erases itself.
+For zsh (the macOS default), add this to `~/.zshrc` (after your prompt theme) and open a new tab:
+
+```zsh
+hp=~/.config/herdr-app/mods/path-picker/shell/herdr-cd.zsh
+[[ -r $hp ]] && source $hp; unset hp
+```
+
+Both bind `Ctrl+Alt+Shift+F12` (a PSReadLine handler, a ZLE widget) and do nothing outside Herdr. Without them the picker still works by typing a line that erases itself.
 
 Then merge `path-picker/keys.json` (`ctrl-shift-d` opens the picker) and `ntamas-layout/keys.json` (`ctrl-shift-a` arranges panels) into your `keys.json`. `ctrl-shift-l` switches back to your previous layout, and deleting the copied files removes everything.
 
-**What the mods do on your machine:** `path-picker` lists folders by running `cmd /c dir` (Windows) or `sh -c ls` (elsewhere, also on remote machines through herdr-core) and changes the terminal's folder through the PowerShell hook (a small file in the app home + a key chord) or by typing a `cd` line with `hc send`. No network access.
+**What the mods do on your machine:** `path-picker` lists folders by running `cmd /c dir` (Windows) or `sh -c ls` (elsewhere, also on remote machines through herdr-core) and changes the terminal's folder through the PowerShell or zsh hook (a small file in the app home + a key chord) or by typing a `cd` line with `hc send`. No network access.
 
 ## Development
 
