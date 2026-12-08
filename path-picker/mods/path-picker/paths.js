@@ -77,6 +77,47 @@ export function cdLine(kind, path) {
   }
 }
 
+/** A line that embeds its own length: `make(n)` is tried until n equals its length. */
+function selfSized(make) {
+  let n = 0;
+  for (let i = 0; i < 5; i++) {
+    const s = make(n);
+    if (s.length === n) return s;
+    n = s.length;
+  }
+  return make(n);
+}
+
+/**
+ * Like cdLine, but once the folder has changed the line wipes itself (and the
+ * prompt it was typed after) off the screen, so the terminal shows only the new
+ * prompt, as if nothing was typed. It moves the cursor up over the rows the
+ * prompt + command took (ESC[nF) and clears to the end of the screen (ESC[0J).
+ * If the folder change fails, nothing is wiped and the error stays visible.
+ * cmd can't print escape sequences from a typed line, so it gets the plain cd.
+ */
+export function quietCdLine(kind, path) {
+  switch (kind) {
+    case "powershell": {
+      const p = path.replace(/'/g, "''");
+      // The prompt's last line, escape sequences removed, is measured before the
+      // folder changes (the prompt shows the old folder while the line is typed).
+      return selfSized((n) =>
+        `&{$w=[Console]::WindowWidth;$l=(((prompt)-replace'\\e\\[[0-9;?]*[ -/]*[@-~]','')-split"\`n")[-1].Length+${n};` +
+        `Set-Location -LiteralPath '${p}' -ea Stop;` +
+        `[Console]::Write("$([char]27)[$([Math]::Max(1,[Math]::Ceiling($l/$w)))F$([char]27)[0J")}`);
+    }
+    case "posix": {
+      const p = path.replace(/'/g, `'\\''`);
+      // The prompt can't be measured portably; assume it is about the old folder + 12.
+      return selfSized((n) =>
+        `o=\${#PWD}; cd -- '${p}' && printf '\\033[%dF\\033[0J' $(( (o + 12 + ${n}) / \${COLUMNS:-80} + 1 )); unset o`);
+    }
+    default:
+      return cdLine(kind, path);
+  }
+}
+
 /** Case-insensitive natural sort, folders starting with "." last. */
 export function sortNames(names) {
   // QuickJS has no Intl: split into digit and text runs and compare those.

@@ -13,7 +13,7 @@ A 380 × 380 popup:
 
 - Typing filters the folders: prefix matches first, then substring, then letters in order.
 - ↑/↓ move the selection. Enter or a click on a row chooses it.
-- Choosing in a shell pane types a `cd` line with `hc send` (PowerShell: `Set-Location -LiteralPath '…'`; cmd: `cd /d "…"`; POSIX: `cd -- '…'`), then focuses the pane. In an agent pane, or with Ctrl+Enter, it opens a new tab in that folder in the same space (`tab.new {folder, space}`), so nothing is typed into the agent.
+- Choosing in a shell pane changes its folder quietly, like Warp: it sends a line with `hc send` that runs the `cd` (PowerShell `Set-Location -LiteralPath '…' -ea Stop`, POSIX `cd -- '…'`) and then wipes itself and the old prompt off the screen (`ESC[nF ESC[0J`, n = rows the prompt + line took), so only the new prompt shows. Earlier output stays. If the folder change fails the line and its error stay visible. cmd gets a plain `cd /d "…"`. Then the pane is focused. In an agent pane, or with Ctrl+Enter, it opens a new tab in that folder in the same space (`tab.new {folder, space}`), so nothing is typed into the agent.
 - → or the `›` button lists the inside of the selected folder without leaving; ← or Backspace with an empty filter goes up and keeps the folder you came from selected.
 - Esc closes it.
 

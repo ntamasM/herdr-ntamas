@@ -10,7 +10,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { panes, spaces, focused, props, run, hc, exec, home, theme, closeOverlay, checking } from "herdr";
-import { normalize, parent, join, tilde, isWindowsPath, shellKind, cdLine, sortNames, filterNames } from "./paths.js";
+import { normalize, parent, join, tilde, isWindowsPath, shellKind, quietCdLine, sortNames, filterNames } from "./paths.js";
 
 const ICON = (n) => `mods/path-picker/icons/${n}.svg`;
 const ROW = 30;
@@ -113,7 +113,7 @@ export default class PathPicker extends View {
       return;
     }
     const address = t.machine && !t.terminal.includes("/") ? `${t.machine}/${t.terminal}` : t.terminal;
-    hc(["send", address, cdLine(shellKind(t.program), r.path)]).catch(() => {});
+    hc(["send", address, quietCdLine(shellKind(t.program), r.path)]).catch(() => {});
     run("pane.focus", { pane: t.pane });
   }
 

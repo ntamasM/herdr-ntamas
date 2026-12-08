@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parent, join, tilde, normalize, cdLine, shellKind, sortNames, filterNames } from "../path-picker/mods/path-picker/paths.js";
+import { parent, join, tilde, normalize, cdLine, quietCdLine, shellKind, sortNames, filterNames } from "../path-picker/mods/path-picker/paths.js";
 
 test("windows paths", () => {
   assert.equal(parent("C:\\Users\\x"), "C:\\Users");
@@ -34,4 +34,14 @@ test("sort and filter", () => {
   assert.deepEqual(sortNames(["b10", "B2", ".git", "app", "Context"]), ["app", "B2", "b10", "Context", ".git"]);
   assert.deepEqual(filterNames(["Context", "Plans", "app"], "pn"), ["Plans"]);
   assert.deepEqual(filterNames(["Context", "Plans", "app"], "a"), ["app", "Plans"]);
+});
+
+test("quiet cd lines embed their own length and keep quoting", () => {
+  for (const kind of ["powershell", "posix"]) {
+    const line = quietCdLine(kind, "/tmp/it's here");
+    const n = Number(/\+(\d+)/.exec(line)?.[1] ?? /12 \+ (\d+)/.exec(line)?.[1]);
+    assert.equal(n, line.length, kind);
+  }
+  assert.ok(quietCdLine("powershell", "C:\\a'b").includes("-LiteralPath 'C:\\a''b' -ea Stop"));
+  assert.equal(quietCdLine("cmd", "C:\\a"), cdLine("cmd", "C:\\a"));
 });
