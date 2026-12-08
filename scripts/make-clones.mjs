@@ -130,8 +130,16 @@ cloneMod("files", "files-panel", {
     ["mod.json", JSON.stringify({ place: "none", title: "Files (movable panel)" }) + "\n"]],
 });
 cloneMod("changes", "changes-panel", {
-  patchMain: panelPatch("changes", "Changes", `__publish({ count: this.files.length, add, del });`),
+  patchMain: (text, where) => {
+    text = panelPatch("changes", "Changes",
+      `__publish({ count: this.files.length, add, del });\n    this.__sync ??= new __Sync(); this.__sync.tick(this, cx); const __syncBar = this.__sync.bar(this, t, cx);`)(text, where);
+    // Pull / Push / Sync bar above the commit box, only when there is something to do.
+    text = patch(text, `import { View`, `import { Sync as __Sync } from "./sync.js";\nimport { View`, where);
+    text = patch(text, `.when(Boolean(this.note), (e) => e.child(`, `.when(Boolean(__syncBar), (e) => e.child(__syncBar))\n      .when(Boolean(this.note), (e) => e.child(`, where);
+    return text;
+  },
   extra: [["arrange.js", arrangeCopy], ["chrome.js", chrome("changes", "Changes", "mods/changes/changes.svg")], ...chevrons,
+    ["sync.js", "// Generated copy of ntamas-layout/mods/panel-arrange/sync.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "sync.js"), "utf8")],
     ["mod.json", JSON.stringify({ place: "none", title: "Changes (movable panel)" }) + "\n"]],
 });
 cloneMod("sheet-tabs", "ntamas-tabs", {

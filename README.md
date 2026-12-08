@@ -5,7 +5,7 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app. Each top-level 
 | Entry | Type | What it does |
 |---|---|---|
 | [`path-picker`](path-picker/) | mod | A Warp-style folder dropdown for a terminal: search, browse, and `cd` with one click or key. |
-| [`ntamas-layout`](ntamas-layout/) | layout + mods | Herdr's default layout where panels can be moved: drag Spaces, Agents, Files and Changes (each on its own) to the sidebar, left/right of the terminals or under them, and the sidebar to either side (`Ctrl+Shift+A`, or the layout button in a pane header). Files and Changes collapse from their own title row. Each pane header also gets a folder chip that opens `path-picker`. |
+| [`ntamas-layout`](ntamas-layout/) | layout + mods | Herdr's default layout where panels can be moved: drag Spaces, Agents, Files and Changes (each on its own) to the sidebar, left/right of the terminals or under them, and the sidebar to either side (`Ctrl+Shift+A`, or the layout button in a pane header). Files and Changes collapse from their own title row, and Changes gets Pull / Push / Sync when the branch is behind or ahead. Each pane header also gets a folder chip that opens `path-picker`. |
 
 Built and tested on Herdr 0.1.20 / herdr-core 0.1.23, Windows 11. The code also covers macOS/Linux and remote machines (POSIX shells), but those paths are untested.
 
