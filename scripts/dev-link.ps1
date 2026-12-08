@@ -42,10 +42,17 @@ function Sync-All {
     if (Test-Path $layouts) {
       foreach ($layout in Get-ChildItem $layouts -File -Filter *.json) {
         $dest = Join-Path $appHome "layouts\$($layout.Name)"
-        if ($Remove) { if (Test-Path $dest) { Remove-Item $dest -Force; "removed layouts\$($layout.Name)" }; continue }
+        if ($Remove) { if (Test-Path $dest) { Remove-Item $dest -Force; Remove-Item (Join-Path $appHome "layouts\.$($layout.BaseName).herdr-ntamas") -ErrorAction SilentlyContinue; "removed layouts\$($layout.Name)" }; continue }
+        # Herdr writes your arrangement (dragged panels, sizes) into the layout
+        # file, so it is only replaced when the repo's copy itself changed.
         $src = Get-Content $layout.FullName -Raw
-        $old = if (Test-Path $dest) { Get-Content $dest -Raw } else { $null }
-        if ($src -ne $old) { [IO.File]::WriteAllText($dest, $src); "synced  layouts\$($layout.Name)" }
+        $hash = (Get-FileHash $layout.FullName -Algorithm SHA256).Hash
+        $stamp = Join-Path $appHome "layouts\.$($layout.BaseName).herdr-ntamas"
+        $last = if (Test-Path $stamp) { (Get-Content $stamp -Raw).Trim() } else { $null }
+        if (-not (Test-Path $dest) -or $hash -ne $last) {
+          [IO.File]::WriteAllText($dest, $src); [IO.File]::WriteAllText($stamp, $hash)
+          "synced  layouts\$($layout.Name)"
+        }
       }
     }
     $keys = Join-Path $entry.FullName 'keys.json'

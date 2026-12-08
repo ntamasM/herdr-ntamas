@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Arrange panels",
+  "overlay": { "kind": "dialog", "width": 760, "height": 500 },
+  "palette": [{ "title": "Arrange panels…", "command": "mod.open", "args": { "name": "panel-arrange" }, "words": "layout move dock drag panels sidebar files changes spaces agents" }]
+}
