@@ -44,7 +44,7 @@ Then merge `path-picker/keys.json` (`ctrl-shift-d` opens the picker) into your `
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/dev-link.ps1 -Watch   # copy entries into the app home on every save
-node --test tests/                                                      # unit tests for pure helpers
+node --test tests/paths.test.mjs                                        # unit tests for pure helpers
 herdr-app check $HOME/.config/herdr-app/mods/path-picker               # Herdr's own check, after each change
 ```
 
