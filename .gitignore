@@ -1,0 +1,7 @@
+node_modules/
+*.d.ts
+jsconfig.json
+.herdr-ntamas
+*.error
+.DS_Store
+Thumbs.db

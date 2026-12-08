@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Path picker",
+  "overlay": { "kind": "popup", "at": "pointer", "width": 380, "height": 380 },
+  "palette": [{ "title": "Change folder…", "command": "mod.open", "args": { "name": "path-picker" }, "words": "cd directory path folder navigate" }]
+}

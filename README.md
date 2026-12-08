@@ -1,0 +1,46 @@
+# herdr-ntamas
+
+Mods and layouts for the [Herdr](https://herdr.dev) desktop app. Each top-level folder is one entry, laid out like the app home (`~/.config/herdr-app`) and installable on its own.
+
+| Entry | Type | What it does |
+|---|---|---|
+| [`path-picker`](path-picker/) | mod | A Warp-style folder dropdown for a terminal: search, browse, and `cd` with one click or key. |
+| [`ntamas-layout`](ntamas-layout/) | layout + mod | Herdr's default layout with a clickable folder chip in each pane header that opens `path-picker`. Panel drag and drop is coming here next. |
+
+Built and tested on Herdr 0.1.20 / herdr-core 0.1.23, Windows 11. The code also covers macOS/Linux and remote machines (POSIX shells), but those paths are untested.
+
+## Install
+
+Ask the agent in your Herdr window:
+
+> Read `~/.config/herdr-app/AGENTS.md`, then add this mod: https://github.com/ntamasM/herdr-ntamas/tree/main/path-picker
+
+Or by hand, from a clone of this repo:
+
+```sh
+# the mod
+cp -R path-picker/mods/path-picker ~/.config/herdr-app/mods/
+herdr-app check ~/.config/herdr-app/mods/path-picker
+# the layout (needs path-picker)
+cp -R ntamas-layout/mods/ntamas-pane ~/.config/herdr-app/mods/
+cp ntamas-layout/layouts/ntamas.json ~/.config/herdr-app/layouts/
+herdr-app do layout.switch '{"name":"ntamas"}'
+```
+
+Then merge `path-picker/keys.json` (`ctrl-shift-d` opens the picker) into your `keys.json`. `ctrl-shift-l` switches back to your previous layout, and deleting the copied files removes everything.
+
+**What the mods do on your machine:** `path-picker` lists folders by running `cmd /c dir` (Windows) or `sh -c ls` (elsewhere, also on remote machines through herdr-core) and types a `cd` line into the chosen terminal with `hc send`. No network access, no files written.
+
+## Development
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev-link.ps1 -Watch   # copy entries into the app home on every save
+node --test tests/                                                      # unit tests for pure helpers
+herdr-app check $HOME/.config/herdr-app/mods/path-picker               # Herdr's own check, after each change
+```
+
+Herdr's hot reload does not follow junctions or symlinks, so the dev script copies files (and only ever touches folders it created, marked with `.herdr-ntamas`). `herdr-app shot` saves a screenshot of the window for checking UI changes.
+
+## License
+
+MIT. Icons in `path-picker/mods/path-picker/icons/` are from [Lucide](https://lucide.dev) (ISC), see the license file there.
