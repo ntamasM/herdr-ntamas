@@ -147,6 +147,7 @@ cloneMod("changes", "changes-panel", {
     ["sync.js", "// Generated copy of ntamas-layout/mods/panel-arrange/sync.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "sync.js"), "utf8")],
     ["mod.json", JSON.stringify({ place: "none", title: "Changes (movable panel)" }) + "\n"]],
 });
+const moveTabCopy = ["move-tab.js", "// Generated copy of ntamas-layout/mods/panel-arrange/move-tab.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "move-tab.js"), "utf8")];
 cloneMod("sheet-tabs", "ntamas-tabs", {
   patchMain: (text, where) => {
     text = patch(text, `const enabled = shared("workspace.panels") ?? ["files", "changes"];`,
@@ -158,10 +159,14 @@ cloneMod("sheet-tabs", "ntamas-tabs", {
     // Its room: from the dock's left edge to the window buttons.
     text = patch(text, `const tabWidth = tabRoom - (`,
       `const __liftW = __lift ? Math.max(0, __lift.outer - right - (w?.buttons ? captionWidth + (compact ? 0 : 16) : 0)) : 0;\n    const tabWidth = tabRoom - __liftW - (`, where);
+    // Dragging a tab onto a space in the sidebar moves it there (move-tab.js).
+    text = patch(text, `import { View`, `import { dragTick as __dragTick } from "./move-tab.js";\nimport { View`, where);
+    text = patch(text, `.on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })`,
+      `.on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; __dragTick(this.pressed, space?.id); })`, where);
     text = patch(text, `.child(div().flex_1())`, `.child(div().flex_1()).when(__liftW > 0, el => el.child(__liftTitle(__lift, __liftW, t))).when(Boolean(__tucked), el => el.child(__tucked))`, where);
     return text;
   },
-  extra: [["arrange.js", arrangeCopy], ["lift.js", "// Generated copy of ntamas-layout/mods/panel-arrange/lift.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "lift.js"), "utf8")], ...chevrons,
+  extra: [["arrange.js", arrangeCopy], ["lift.js", "// Generated copy of ntamas-layout/mods/panel-arrange/lift.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "lift.js"), "utf8")], moveTabCopy, ...chevrons,
     ["mod.json", JSON.stringify({ place: "none", title: "Tab bar (no Files / Changes buttons)" }) + "\n"]],
 });
 for (const f of ["foot-left.svg", "foot-right.svg", "preview.svg"]) rmSync(join(mods, "ntamas-tabs", f), { force: true });
@@ -180,6 +185,10 @@ cloneMod("sheet-side", "ntamas-side", {
   patchFiles: {
     "spaces.js": (text, where) => {
       text = patch(text, `import { div, svg } from "gpui-kit";`, `import { div, svg } from "gpui-kit";\nimport { sortRows as __sortRows, groupRows as __groupRows, adoptGroup as __adoptGroup, menuExtraHeight as __menuExtraHeight } from "./view.js";`, where);
+      // A tab dragged from the tab bar drops onto a space (move-tab.js).
+      text = patch(text, `import { v_flex, h_flex } from "gpui-base";`, `import { v_flex, h_flex } from "gpui-base";\nimport { dropTarget as __dropTarget } from "./move-tab.js";`, where);
+      text = patch(text, `return collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp);`,
+        `return __dropTarget(collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp), r.w, t);`, where);
       text = patch(text, `mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id }`,
         `mod: "ntamas-side", kind: "popup", width: 216, height: 260 + __menuExtraHeight(w.id), props: { menu: "space", space: w.id }`, where);
       // Herdr's order follows the groups, so next/previous space and the shortcuts match the list.
@@ -198,6 +207,6 @@ cloneMod("sheet-side", "ntamas-side", {
       return text;
     },
   },
-  extra: [groupsCopy("groups.js"), groupsCopy("view.js"),
+  extra: [groupsCopy("groups.js"), groupsCopy("view.js"), moveTabCopy,
     ["mod.json", JSON.stringify({ place: "none", title: "Sidebar (with space groups)" }) + "\n"]],
 });
