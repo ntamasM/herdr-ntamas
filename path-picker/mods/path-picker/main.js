@@ -9,10 +9,14 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { panes, spaces, focused, props, run, hc, exec, home, theme, closeOverlay, checking } from "herdr";
+import { panes, spaces, focused, props, run, hc, exec, home, appHome, readTextFile, writeTextFile, theme, closeOverlay, checking } from "herdr";
 import { normalize, parent, join, tilde, isWindowsPath, shellKind, quietCdLine, sortNames, filterNames } from "./paths.js";
 
 const ICON = (n) => `mods/path-picker/icons/${n}.svg`;
+// The shell hook (shell/herdr-cd.ps1) marks terminals it runs in, and reads the
+// folder to go to from a per-terminal file when this chord is pressed.
+const HOOK_KEY = "ctrl-alt-shift-f12";
+const hookFile = (kind, terminal) => join(appHome(), `.path-picker-${kind}-${terminal}`);
 const ROW = 30;
 
 /** The pane this picker acts on: props().pane, else the focused one. */
@@ -59,6 +63,12 @@ export default class PathPicker extends View {
     this.handle = cx.focus_handle();
     if (checking() || !this.dir) { this.loading = false; return; }
     this.load(this.dir, cx);
+    this.hooked = false;
+    if (this.t && !this.t.machine && shellKind(this.t.program) === "powershell") {
+      cx.spawn(async () => {
+        try { this.hooked = Boolean(await readTextFile(hookFile("shell", this.t.terminal))); } catch {}
+      });
+    }
   }
 
   close() {
@@ -105,14 +115,31 @@ export default class PathPicker extends View {
   choose(r, cx, newTab) {
     if (!r) return;
     const t = this.t;
-    this.close();
-    if (!t) return;
+    if (!t) return this.close();
     const shell = t.program?.shell && t.status !== "working";
     if (newTab || !shell) {
+      this.close();
       run("tab.new", { folder: r.path, ...(t.space ? { space: t.space } : {}) });
       return;
     }
+    if (this.hooked) {
+      // Warp-like: the shell's key handler changes folder and redraws its prompt;
+      // nothing is typed. Close once the file is written and the key is sent.
+      cx.spawn(async () => {
+        try {
+          const f = hookFile("cd", t.terminal);
+          await writeTextFile(f, r.path, await readTextFile(f));
+          run("terminal.send_key", { keys: HOOK_KEY, terminal: t.terminal });
+        } catch {
+          hc(["send", t.terminal, quietCdLine("powershell", r.path)]).catch(() => {});
+        }
+        run("pane.focus", { pane: t.pane });
+        this.close();
+      });
+      return;
+    }
     const address = t.machine && !t.terminal.includes("/") ? `${t.machine}/${t.terminal}` : t.terminal;
+    this.close();
     hc(["send", address, quietCdLine(shellKind(t.program), r.path)]).catch(() => {});
     run("pane.focus", { pane: t.pane });
   }
