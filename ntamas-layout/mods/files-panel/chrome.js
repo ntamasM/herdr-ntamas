@@ -1,0 +1,38 @@
+// The collapse button, the icon rail and the switch between them, for the Files panel.
+import { div, svg } from "gpui-kit";
+import { v_flex } from "gpui-base";
+import { layout, run, theme } from "herdr";
+import { unitMode, setClosed } from "./arrange.js";
+
+const UNIT = "files";
+const LABEL = "Files";
+const GLYPH = "mods/files/file.svg";
+const icons = (n) => "mods/files-panel/icons/" + n + ".svg";
+
+function toggle() {
+  const tree = layout();
+  run("layout.set", { layout: setClosed(tree, UNIT, unitMode(tree, UNIT) === "full") });
+}
+
+/** Draws the panel, or the rail icon when it is closed in a dock of closed panels. */
+export function wrap(view, cx) {
+  if (unitMode(layout(), UNIT) !== "rail") return view.__render(cx);
+  const t = theme();
+  return v_flex().id(UNIT + "-rail").size_full().items_center().justify_center()
+    .child(div().id(UNIT + "-rail-open").size(30).flex().items_center().justify_center().rounded(7)
+      .text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .tooltip("Open " + LABEL)
+      .on_click((_e, cx) => { cx.stop_propagation(); toggle(); })
+      .child(svg(GLYPH).size(15)));
+}
+
+/** The chevron at the start of the title row: › closed, ⌄ open. */
+export function collapseButton() {
+  const t = theme();
+  const open = unitMode(layout(), UNIT) === "full";
+  return div().id(UNIT + "-collapse").flex_none().p(2).ml(-6).rounded(4).text_color(t.dim).cursor_pointer()
+    .hover((s) => s.bg(t.hover).text_color(t.foreground))
+    .tooltip(open ? "Collapse " + LABEL : "Open " + LABEL)
+    .on_click((_e, cx) => { cx.stop_propagation(); toggle(); })
+    .child(svg(icons(open ? "chevron-down" : "chevron-right")).size(14));
+}

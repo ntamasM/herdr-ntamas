@@ -1,4 +1,4 @@
-// Arrange panels: a map of the window where Spaces, Agents and Files & Changes
+// Arrange panels: a map of the window where Spaces, Agents, Files and Changes
 // are dragged between the sidebar, left of the terminals, right of them and
 // under them, and the sidebar is dragged to the other side of the window.
 // Every drop rewrites the shown layout with layout.set, so the real window
@@ -11,10 +11,9 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { layout, run, theme, props, closeOverlay } from "herdr";
 import { readArrangement, applyArrangement, move, find, sameArrangement, DEFAULT, LABELS } from "./arrange.js";
-import { PanelHead } from "./head.js";
 
 const ICON = (n) => `mods/panel-arrange/icons/${n}.svg`;
-const UNIT_ICON = { spaces: "layers", agents: "bot", panel: "files" };
+const UNIT_ICON = { spaces: ICON("layers"), agents: ICON("bot"), files: "mods/files/file.svg", changes: "mods/changes/changes.svg" };
 const SLOT_NAME = { sidebar: "Sidebar", left: "Left of terminals", right: "Right of terminals", bottom: "Under terminals" };
 
 const inside = (e) => {
@@ -26,8 +25,6 @@ const inside = (e) => {
 
 export default class PanelArrange extends View {
   init(_props, cx) {
-    // The same mod draws the Files / Changes panel's own header (part "head").
-    if (props()?.part === "head") { this.head = new PanelHead(); return; }
     this.drag = null; // { unit, x, y, moved }
     this.over = null; // { slot, at } while dragging a panel; { side } while dragging the sidebar
     this.handle = cx.focus_handle();
@@ -104,7 +101,7 @@ export default class PanelArrange extends View {
         if (this.over?.slot !== slot || this.over.at !== at) { this.over = { slot, at }; cx.notify(); }
       })
       .child(svg(ICON("grip")).size(13).flex_none().text_color(t.dim))
-      .child(svg(ICON(UNIT_ICON[unit])).size(14).flex_none().text_color(t.muted))
+      .child(svg(UNIT_ICON[unit]).size(14).flex_none().text_color(t.muted))
       .child(div().truncate().child(LABELS[unit]));
     return horizontal
       ? h_flex().gap(4).flex_1().min_w(0).when(before, (x) => x.child(bar)).child(el.flex_1().min_w(0))
@@ -171,7 +168,6 @@ export default class PanelArrange extends View {
   }
 
   render() {
-    if (this.head) return this.head.render();
     const t = theme();
     const arr = this.arrangement();
     const root = v_flex()

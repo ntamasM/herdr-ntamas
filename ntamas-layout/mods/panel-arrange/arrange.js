@@ -1,22 +1,36 @@
 // Reads and rewrites where the movable panels sit in the ntamas layout.
 // Pure functions over the layout tree (layouts/*.json); no herdr imports.
+// The files-panel and changes-panel mods carry a generated copy of this file
+// (scripts/make-clones.mjs): edit this one.
 //
-// Movable units (node ids that Herdr's own mods look up, so they never change):
-//   spaces, agents   blocks drawn by sheet-side
-//   panel            the Files / Changes column (its "panel-body" stack is what
-//                    the tab bar's Files and Changes buttons switch and show)
+// Panels (block ids):
+//   spaces, agents   drawn by Herdr's sheet-side
+//   files, changes   drawn by files-panel / changes-panel (Herdr's Files and
+//                    Changes with a collapse button); they can be closed:
+//                    collapsed to their 34 px title row
 // Slots:
-//   sidebar  the full-height sidebar column (its "sidebar-lists" column)
-//   left     inside the sheet, left of the terminals
-//   right    inside the sheet, right of the terminals
-//   bottom   under the terminals (the "center" column around "main")
-// Plus `flip`: the sidebar on the right edge of the window instead of the left.
+//   sidebar  the full-height sidebar column ("sidebar-lists")
+//   left     the "dock-left" column, left of the terminals
+//   right    the "dock-right" column, right of the terminals
+//   bottom   under the terminals (the "center" column, after "main")
+// Panels in the sidebar and the docks stack top to bottom and share the
+// height; under the terminals each has its own height. A dock holding only
+// closed panels becomes a 44 px rail of icons.
+// Plus `flip`: the sidebar on the right edge of the window.
 
-export const UNITS = ["spaces", "agents", "panel"];
+export const UNITS = ["spaces", "agents", "files", "changes"];
 export const SLOTS = ["sidebar", "left", "right", "bottom"];
-export const LABELS = { spaces: "Spaces", agents: "Agents", panel: "Files & Changes" };
+export const LABELS = { spaces: "Spaces", agents: "Agents", files: "Files", changes: "Changes" };
+export const CLOSABLE = ["files", "changes"];
+export const MOD = { files: "files-panel", changes: "changes-panel" };
 
-export const DEFAULT = { flip: false, slots: { sidebar: ["spaces", "agents"], left: [], right: ["panel"], bottom: [] } };
+export const DEFAULT = { flip: false, slots: { sidebar: ["spaces", "agents"], left: [], right: ["files", "changes"], bottom: [] } };
+export const DEFAULT_CLOSED = { files: true, changes: true };
+
+const STRIP = 34;
+const RAIL = 44;
+const DOCK = 368;
+const HEIGHT = { spaces: 220, agents: 220, files: 300, changes: 300 };
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -30,26 +44,30 @@ export function find(node, id, parent = null) {
   return null;
 }
 
-/** Where each unit is now. Units missing from the tree are left out. */
+const ids = (node) => (node?.children ?? []).map((c) => c.id);
+
+/** Where each panel is now. Understands the older single Files & Changes "panel". */
 export function readArrangement(tree) {
   const slots = { sidebar: [], left: [], right: [], bottom: [] };
-  const lists = find(tree, "sidebar-lists")?.node;
-  const sheet = find(tree, "sheet")?.node;
-  const center = find(tree, "center")?.node;
-  for (const c of lists?.children ?? []) if (UNITS.includes(c.id)) slots.sidebar.push(c.id);
-  if (sheet) {
-    const mid = sheet.children.findIndex((c) => c.id === "center" || c.id === "main");
-    sheet.children.forEach((c, i) => {
-      if (UNITS.includes(c.id)) slots[i < mid ? "left" : "right"].push(c.id);
-    });
-  }
-  for (const c of center?.children ?? []) if (UNITS.includes(c.id)) slots.bottom.push(c.id);
+  const expand = (id) => (id === "panel" ? ["files", "changes"] : UNITS.includes(id) ? [id] : []);
+  for (const id of ids(find(tree, "sidebar-lists")?.node)) slots.sidebar.push(...expand(id));
+  for (const id of ids(find(tree, "dock-left")?.node)) slots.left.push(...expand(id));
+  for (const id of ids(find(tree, "dock-right")?.node)) slots.right.push(...expand(id));
+  for (const id of ids(find(tree, "center")?.node)) slots.bottom.push(...expand(id));
+  // Older trees: panels directly in the sheet row.
+  const kids = ids(find(tree, "sheet")?.node);
+  const mid = kids.findIndex((id) => id === "center" || id === "main");
+  kids.forEach((id, i) => { if (i !== mid) slots[i < mid ? "left" : "right"].push(...expand(id)); });
   const flip = tree?.children?.[0]?.id !== "sidebar";
   return { flip, slots };
 }
 
 export function sameArrangement(a, b) {
   return a.flip === b.flip && SLOTS.every((s) => (a.slots[s] ?? []).join() === (b.slots[s] ?? []).join());
+}
+
+export function slotOf(arr, unit) {
+  return SLOTS.find((s) => (arr.slots[s] ?? []).includes(unit)) ?? null;
 }
 
 /** Moves `unit` into `slot` before index `at` (end when null). Returns a new arrangement. */
@@ -66,51 +84,94 @@ export function move(arr, unit, slot, at = null) {
   return next;
 }
 
-// Sizes along the axis of the slot a unit lands in. Herdr keeps a node's
-// `size` along its parent's axis, so moving between a row and a column picks
-// a sensible default instead of reusing a width as a height.
-const WIDTH = { spaces: 260, agents: 260, panel: 368 };
-const HEIGHT = { spaces: 220, agents: 220, panel: 300 };
-
-function axisOf(slot) {
-  return slot === "sidebar" ? "weight" : slot === "bottom" ? "height" : "width";
+/** Closed: collapsed to its title row. */
+export function isClosed(node) {
+  return Boolean(node) && node.size?.px === STRIP && node.max === STRIP;
 }
 
-function place(node, unit, slot, wasAxis) {
-  const axis = axisOf(slot);
-  if (axis === "weight") {
-    node.size = { weight: 1 };
-    node.min = 90;
-    delete node.max;
+/** Which panels are closed now. The older "panel" counts as both, closed when hidden. */
+export function readClosed(tree) {
+  const out = {};
+  const old = find(tree, "panel")?.node;
+  for (const u of CLOSABLE) {
+    const n = find(tree, u)?.node;
+    out[u] = old
+      ? Boolean(old.hidden) || Boolean(find(tree, "panel-body")?.node?.hidden)
+      : n && n.content?.mod === MOD[u] ? isClosed(n) : Boolean(DEFAULT_CLOSED[u]);
+  }
+  return out;
+}
+
+/** "full", "strip" (closed: title row only) or "rail" (closed, in a dock of only closed panels: an icon). */
+export function unitMode(tree, unit) {
+  const arr = readArrangement(tree);
+  const closed = readClosed(tree);
+  if (!CLOSABLE.includes(unit) || !closed[unit]) return "full";
+  const slot = slotOf(arr, unit);
+  if ((slot === "left" || slot === "right") && arr.slots[slot].every((u) => CLOSABLE.includes(u) && closed[u])) return "rail";
+  return "strip";
+}
+
+function placeUnit(node, unit, slot, closed, wasBottom) {
+  if (closed) {
+    node.size = { px: STRIP };
+    node.min = STRIP;
+    node.max = STRIP;
     return node;
   }
-  const keep = wasAxis === axis && node.size?.px;
-  node.size = { px: keep ? node.size.px : axis === "width" ? WIDTH[unit] : HEIGHT[unit] };
-  if (unit === "panel") { node.min = axis === "width" ? 280 : 140; node.max = 900; }
-  else { node.min = axis === "width" ? 160 : 100; node.max = 700; }
+  if (slot === "bottom") {
+    const keep = wasBottom && node.size?.px && node.size.px !== STRIP;
+    node.size = { px: keep ? node.size.px : HEIGHT[unit] };
+    node.min = 100;
+    node.max = 900;
+    return node;
+  }
+  node.size = { weight: 1 };
+  node.min = 90;
+  delete node.max;
   return node;
 }
 
-/** A new tree with the units where `arr` says. The input tree is not changed. */
-export function applyArrangement(tree, arr) {
+function unitNode(unit, old) {
+  if (!CLOSABLE.includes(unit)) return old;
+  const n = old ? clone(old) : { id: unit, type: "block" };
+  n.type = "block";
+  n.content = { mod: MOD[unit], props: { ...(old?.content?.props ?? {}), bare: true } };
+  delete n.hidden;
+  return n;
+}
+
+function dock(id) {
+  return { id, type: "column", size: { px: DOCK }, min: 220, max: 900, divider: { width: 1, color: "border", hover: "accent", active: "accent" }, children: [] };
+}
+
+/**
+ * A new tree with the panels where `arr` says, closed as `closed` says (any
+ * panel not named keeps its state). The input tree is not changed. Older
+ * trees (one Files & Changes "panel") are upgraded.
+ */
+export function applyArrangement(tree, arr, closed = {}) {
   const t = clone(tree);
   const now = readArrangement(t);
-  const slotOf = Object.fromEntries(SLOTS.flatMap((s) => now.slots[s].map((u) => [u, s])));
+  const shut = { ...readClosed(t), ...closed };
 
-  // Take the units out, wherever they are.
-  const nodes = {};
-  for (const u of UNITS) {
-    const hit = find(t, u);
-    if (!hit) continue;
-    nodes[u] = hit.node;
+  // Take the panels out, wherever they are.
+  const take = (id) => {
+    const hit = find(t, id);
+    if (!hit) return null;
     hit.parent.children = hit.parent.children.filter((c) => c !== hit.node);
-  }
+    return hit.node;
+  };
+  const nodes = {};
+  for (const u of UNITS) nodes[u] = take(u);
+  take("panel-head");
+  take("panel");
+  for (const u of CLOSABLE) nodes[u] = unitNode(u, nodes[u]);
 
   const lists = find(t, "sidebar-lists")?.node;
   const sheet = find(t, "sheet")?.node;
   if (!lists || !sheet) throw new Error("This layout has no sidebar-lists or sheet: is it the ntamas layout?");
 
-  // The terminals sit in a "center" column so panels can go under them.
   let center = find(t, "center")?.node;
   if (!center) {
     const i = sheet.children.findIndex((c) => c.id === "main");
@@ -119,21 +180,38 @@ export function applyArrangement(tree, arr) {
     sheet.children.splice(i, 1, center);
   }
   const main = center.children.find((c) => c.id === "main");
+  const left = find(t, "dock-left")?.node ?? dock("dock-left");
+  const right = find(t, "dock-right")?.node ?? dock("dock-right");
 
-  // A closed panel keeps its closed state across moves; its collapsed size is
-  // not a size to keep.
-  const closed = nodes.panel ? isClosed(nodes.panel) : false;
-  const was = (u) => (u === "panel" && closed ? null : axisOf(slotOf[u]));
-  const put = (slot) => (arr.slots[slot] ?? []).filter((u) => nodes[u]).map((u) => place(nodes[u], u, slot, was(u)));
+  const put = (slot) => (arr.slots[slot] ?? []).filter((u) => nodes[u])
+    .map((u) => placeUnit(nodes[u], u, slot, CLOSABLE.includes(u) && shut[u], slotOf(now, u) === "bottom"));
   lists.children = put("sidebar");
-  lists.hidden = lists.children.length === 0 ? true : undefined;
-  if (lists.hidden === undefined) delete lists.hidden;
-  sheet.children = [...put("left"), center, ...put("right")];
+  if (lists.children.length) delete lists.hidden; else lists.hidden = true;
+  left.children = put("left");
+  right.children = put("right");
   center.children = [main, ...put("bottom")];
+  for (const [d, slot] of [[left, "left"], [right, "right"]]) {
+    const units = arr.slots[slot] ?? [];
+    if (!units.length) { d.hidden = true; continue; }
+    delete d.hidden;
+    if (units.every((u) => CLOSABLE.includes(u) && shut[u])) {
+      d.size = { px: RAIL }; d.min = RAIL; d.max = RAIL;
+    } else {
+      if (!d.size?.px || d.size.px === RAIL) d.size = { px: DOCK };
+      d.min = 220; d.max = 900;
+    }
+  }
+  sheet.children = [left, center, right];
 
-  if (nodes.panel) {
-    const slot = SLOTS.find((s) => (arr.slots[s] ?? []).includes("panel"));
-    dressPanel(nodes.panel, slot, closed);
+  // Layout options written for the older "panel" now style the docks.
+  for (const opt of Object.values(t.options ?? {})) {
+    for (const patch of Object.values(opt?.set ?? {})) {
+      if (patch && patch.panel) {
+        if (!patch["dock-left"]) patch["dock-left"] = clone(patch.panel);
+        if (!patch["dock-right"]) patch["dock-right"] = clone(patch.panel);
+        delete patch.panel;
+      }
+    }
   }
 
   // Sidebar side. The margin ids keep their meaning ("next to the sidebar" /
@@ -152,78 +230,7 @@ export function applyArrangement(tree, arr) {
   return t;
 }
 
-// ---- The Files / Changes panel away from the right edge ----
-//
-// Right of the terminals the panel is Herdr's own: the tab bar's Files and
-// Changes buttons show, switch and hide it (`panel.hidden`). Anywhere else it
-// carries its own header (the panel-arrange mod, part "head") with those buttons, and closing
-// it collapses it to that header instead of hiding it, so the buttons stay
-// where the panel is: a 34 px strip in the sidebar or under the terminals, a
-// 44 px rail left of the terminals.
-
-export const HEAD_ID = "panel-head";
-const HEAD = () => ({ id: HEAD_ID, type: "block", size: { px: 34 }, content: { mod: "panel-arrange", props: { part: "head" } } });
-const STRIP = 34;
-const RAIL = 44;
-
-function bodyOf(panel) {
-  return (panel.children ?? []).find((c) => c.id === "panel-body");
-}
-
-/** Closed: hidden by the tab bar (right), or collapsed to its header (elsewhere). */
-export function isClosed(panel) {
-  return Boolean(panel.hidden) || Boolean(bodyOf(panel)?.hidden);
-}
-
-/** Where the panel is now, or null. */
-export function panelSlot(tree) {
-  const arr = readArrangement(tree);
-  return SLOTS.find((s) => arr.slots[s].includes("panel")) ?? null;
-}
-
-function dressPanel(panel, slot, closed) {
-  const body = bodyOf(panel);
-  const others = (panel.children ?? []).filter((c) => c.id !== HEAD_ID);
-  if (slot === "right") {
-    panel.children = others;
-    if (body) delete body.hidden;
-    if (closed) panel.hidden = true; else delete panel.hidden;
-    return;
-  }
-  const head = (panel.children ?? []).find((c) => c.id === HEAD_ID) ?? HEAD();
-  panel.children = [head, ...others];
-  delete panel.hidden;
-  collapse(panel, slot, closed, null);
-}
-
-function collapse(panel, slot, closed, expandedSize) {
-  const body = bodyOf(panel);
-  const head = panel.children.find((c) => c.id === HEAD_ID);
-  if (body) { if (closed) body.hidden = true; else delete body.hidden; }
-  if (closed) {
-    const px = slot === "left" ? RAIL : STRIP;
-    panel.size = { px };
-    panel.min = px;
-    panel.max = px;
-    // A rail is all header.
-    if (head) head.size = slot === "left" ? { weight: 1 } : { px: STRIP };
-    return;
-  }
-  if (head) head.size = { px: STRIP };
-  if (expandedSize) panel.size = expandedSize;
-  place(panel, "panel", slot, expandedSize ? axisOf(slot) : null);
-}
-
-/**
- * A new tree with the panel open or collapsed to its header. `expandedSize`
- * is the size to open it at (what it had before it was collapsed), or null
- * for the default for where it is. No-op right of the terminals.
- */
-export function setPanelClosed(tree, closed, expandedSize = null) {
-  const t = clone(tree);
-  const panel = find(t, "panel")?.node;
-  const slot = panelSlot(t);
-  if (!panel || !slot || slot === "right") return t;
-  collapse(panel, slot, closed, expandedSize);
-  return t;
+/** A new tree with one panel opened or closed, everything else as it is. */
+export function setClosed(tree, unit, closed) {
+  return applyArrangement(tree, readArrangement(tree), { [unit]: closed });
 }
