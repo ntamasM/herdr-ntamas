@@ -145,10 +145,10 @@ cloneMod("changes", "changes-panel", {
     return text;
   },
   extra: [["arrange.js", arrangeCopy], ["chrome.js", chrome("changes", "Changes", "mods/changes/changes.svg")], ...chevrons,
-    ["sync.js", "// Generated copy of ntamas-layout/mods/panel-arrange/sync.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "sync.js"), "utf8")],
+    ["sync.js", "// Generated copy of git-sync/mods/git-sync/sync.js. Don't edit.\n" + readFileSync(join(repo, "git-sync", "mods", "git-sync", "sync.js"), "utf8")],
     ["mod.json", JSON.stringify({ place: "none", title: "Changes (movable panel)" }) + "\n"]],
 });
-const moveTabCopy = ["move-tab.js", "// Generated copy of ntamas-layout/mods/panel-arrange/move-tab.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "move-tab.js"), "utf8")];
+const moveTabCopy = ["move-tab.js", "// Generated copy of tab-mover/mods/tab-mover/move-tab.js. Don't edit.\n" + readFileSync(join(repo, "tab-mover", "mods", "tab-mover", "move-tab.js"), "utf8")];
 cloneMod("sheet-tabs", "ntamas-tabs", {
   patchMain: (text, where) => {
     text = patch(text, `const enabled = shared("workspace.panels") ?? ["files", "changes"];`,
@@ -210,16 +210,12 @@ cloneMod("sheet-side", "ntamas-side", {
 // Right-click menus with "Move to ‹space›" for a tab (the tab bar opens this copy for tabs).
 cloneMod("menu", "ntamas-menu", {
   patchMain: (text, where) => {
-    text = patch(text, `import { View, div, svg } from "gpui-kit";`, `import { View, div, svg } from "gpui-kit";` + "\n" + `import { moveItems as __moveItems, moveTab as __moveTab } from "./move-tab.js";`, where);
+    text = patch(text, `import { View, div, svg } from "gpui-kit";`, `import { View, div, svg } from "gpui-kit";` + "\n" + `import { moveItems as __moveItems } from "./move-tab.js";`, where);
     text = patch(text, `["New tab", "tab.new", { space: tg.space }],`, `["New tab", "tab.new", { space: tg.space }], ...__moveItems(tg.id),`, where);
-    // A popup's work stops when it closes (any click elsewhere closes it), so the move runs in a
-    // small dialog of this same mod: props { move: { id, space }, label }. It closes when done.
+    // A popup's work stops when it closes (any click elsewhere closes it), so the move runs in
+    // tab-mover's dialog: props { move: { id, space }, label }. It closes when done.
     text = patch(text, `closeOverlay(props()?.overlay);`,
-      `if (it[1] === "ntamas.move-tab") { closeOverlay(props()?.overlay); openOverlay({ mod: "ntamas-menu", kind: "dialog", width: 320, height: 64, props: { move: it[2], label: it[0].replace("Move to", "Moving tab to") + "…" } }); return; }` + "\n" + `    closeOverlay(props()?.overlay);`, where);
-    text = patch(text, `  init(_props, cx) {`,
-      `  init(_props, cx) {` + "\n" + `    const __m = props()?.move;` + "\n" + `    if (__m) { this.moving = props().label ?? "Moving tab…"; __moveTab(__m.id, __m.space, cx, () => closeOverlay(props()?.overlay)); return; }`, where);
-    text = patch(text, `const list = items(props(), this.git);`,
-      `if (this.moving) return h_flex().size_full().px(18).items_center().bg(t.popover).text_size(13).text_color(t.foreground).child(this.moving);` + "\n" + `    const list = items(props(), this.git);`, where);
+      `if (it[1] === "ntamas.move-tab") { closeOverlay(props()?.overlay); openOverlay({ mod: "tab-mover", kind: "dialog", width: 320, height: 64, props: { move: it[2], label: it[0].replace("Move to", "Moving tab to") + "…" } }); return; }` + "\n" + `    closeOverlay(props()?.overlay);`, where);
     text = patch(text, `const name = command.endsWith(".close")`, `const name = command === "ntamas.move-tab" ? "layers" : command.endsWith(".close")`, where);
     text = patch(text, `(it[1].endsWith(".close") ||`, `(it[1].endsWith(".close") || (it[1] === "ntamas.move-tab" && list[i - 1][1] !== "ntamas.move-tab") ||`, where);
     return text;

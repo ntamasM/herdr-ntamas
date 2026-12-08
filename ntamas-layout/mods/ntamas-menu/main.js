@@ -5,7 +5,7 @@
 // a command "worktree" opens the worktree dialog instead.
 
 import { View, div, svg } from "gpui-kit";
-import { moveItems as __moveItems, moveTab as __moveTab } from "./move-tab.js";
+import { moveItems as __moveItems } from "./move-tab.js";
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec } from "herdr";
 
@@ -144,8 +144,6 @@ function shortcut(name, args) {
 
 export default class Menu extends View {
   init(_props, cx) {
-    const __m = props()?.move;
-    if (__m) { this.moving = props().label ?? "Moving tab…"; __moveTab(__m.id, __m.space, cx, () => closeOverlay(props()?.overlay)); return; }
     this.at = 0;
     this.git = null;
     this.handle = cx.focus_handle();
@@ -163,7 +161,7 @@ export default class Menu extends View {
   choose(i, cx) {
     const it = items(props(), this.git)[i];
     if (!it) return;
-    if (it[1] === "ntamas.move-tab") { closeOverlay(props()?.overlay); openOverlay({ mod: "ntamas-menu", kind: "dialog", width: 320, height: 64, props: { move: it[2], label: it[0].replace("Move to", "Moving tab to") + "…" } }); return; }
+    if (it[1] === "ntamas.move-tab") { closeOverlay(props()?.overlay); openOverlay({ mod: "tab-mover", kind: "dialog", width: 320, height: 64, props: { move: it[2], label: it[0].replace("Move to", "Moving tab to") + "…" } }); return; }
     closeOverlay(props()?.overlay);
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else run(it[1], it[2]);
@@ -171,7 +169,6 @@ export default class Menu extends View {
 
   render(cx) {
     const t = theme();
-    if (this.moving) return h_flex().size_full().px(18).items_center().bg(t.popover).text_size(13).text_color(t.foreground).child(this.moving);
     const list = items(props(), this.git);
     return v_flex()
       .id("menu")

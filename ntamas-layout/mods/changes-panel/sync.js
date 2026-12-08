@@ -1,6 +1,6 @@
-// Generated copy of ntamas-layout/mods/panel-arrange/sync.js. Don't edit.
-// Pull / Push / Sync for the Changes panel (copied into changes-panel by
-// scripts/make-clones.mjs). Shows a bar above the commit box only when there
+// Generated copy of git-sync/mods/git-sync/sync.js. Don't edit.
+// Pull / Push / Sync, used by this mod's dialog (main.js) and, as a generated copy
+// (scripts/make-clones.mjs), by the Changes panel (changes-panel). Shows a bar above the commit box only when there
 // is something to do: commits to pull, commits to push, or a branch with no
 // upstream yet. Fetches in the background so "behind" stays true.
 import { div } from "gpui-kit";

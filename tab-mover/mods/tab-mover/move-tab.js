@@ -1,6 +1,6 @@
-// Moves a tab to another space: "Move to ‹space›" in a tab's right-click menu
-// (ntamas-menu, which stays open showing "Moving…" until it is done; ntamas-tabs
-// sizes that menu). Copied into both by scripts/make-clones.mjs.
+// Moves a tab to another space, programs still running. Used by this mod's dialog
+// (main.js) and, as generated copies (scripts/make-clones.mjs), by ntamas-menu
+// (the tab menu's "Move to ‹space›" items) and ntamas-tabs (that menu's height).
 //
 // Herdr has no "move tab to space" command, but it shows every terminal where
 // its labels say (herdr.space, herdr.tab), and a tab id it doesn't know becomes

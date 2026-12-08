@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Tab mover",
+  "overlay": { "kind": "dialog", "width": 340, "height": 300 },
+  "palette": [{ "title": "Move tab to space…", "command": "mod.open", "args": { "name": "tab-mover" }, "words": "move tab space transfer send" }]
+}

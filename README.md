@@ -5,7 +5,9 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app. Each top-level 
 | Entry | Type | What it does |
 |---|---|---|
 | [`path-picker`](path-picker/) | mod | A Warp-style folder dropdown for a terminal: search, browse, and `cd` with one click or key. |
-| [`ntamas-layout`](ntamas-layout/) | layout + mods | Herdr's default layout where panels can be moved: drag Spaces, Agents, Files and Changes (each on its own) to the sidebar, left/right of the terminals or under them, and the sidebar to either side (`Ctrl+Shift+A`, or the layout button in a pane header). Files and Changes collapse from their own title row, and Changes gets Pull / Push / Sync when the branch is behind or ahead. Right-click a tab and pick Move to ‹space› to move it there, programs still running. Each pane header also gets a folder chip that opens `path-picker`. |
+| [`ntamas-layout`](ntamas-layout/) | layout + mods | Herdr's default layout where panels can be moved: drag Spaces, Agents, Files and Changes (each on its own) to the sidebar, left/right of the terminals or under them, and the sidebar to either side (`Ctrl+Shift+A`, or the layout button in a pane header). Files and Changes collapse from their own title row (Changes with `git-sync`'s Pull / Push bar), and a tab's right-click menu can move it to another space (`tab-mover`). Each pane header also gets a folder chip that opens `path-picker`. |
+| [`tab-mover`](tab-mover/) | mod | Move a tab to another space with its programs still running: **Move tab to space…** in the palette, or **Move to ‹space›** in a tab's right-click menu (with `ntamas-layout`). |
+| [`git-sync`](git-sync/) | mod | Pull / Push / Sync / Publish for the focused terminal's repo, shown only when there's something to do: **Git: pull / push / sync…** in the palette, and as a bar in the Changes panel (with `ntamas-layout`). |
 | [`space-groups`](space-groups/) | mod | Groups in the Spaces list: named, colored, foldable sections. Make one with the folder button by "Spaces" or a space's right-click menu; drag spaces onto a group's header; double-click or right-click a header to rename, recolor, reorder or delete it. Drawn by `ntamas-side`, the ntamas layout's sidebar, so it needs `ntamas-layout`. |
 
 Built and tested on Herdr 0.1.20 / herdr-core 0.1.23, Windows 11. The code also covers macOS/Linux and remote machines (POSIX shells), but those paths are untested.
@@ -22,7 +24,9 @@ Or by hand, from a clone of this repo:
 # the mod
 cp -R path-picker/mods/path-picker ~/.config/herdr-app/mods/
 herdr-app check ~/.config/herdr-app/mods/path-picker
-# the layout (needs path-picker and space-groups)
+# standalone mods
+cp -R tab-mover/mods/tab-mover git-sync/mods/git-sync ~/.config/herdr-app/mods/
+# the layout (needs path-picker, space-groups and tab-mover)
 cp -R space-groups/mods/space-groups ntamas-layout/mods/ntamas-side ntamas-layout/mods/ntamas-menu ntamas-layout/mods/ntamas-pane ntamas-layout/mods/ntamas-tabs ntamas-layout/mods/panel-arrange ntamas-layout/mods/files-panel ntamas-layout/mods/changes-panel ~/.config/herdr-app/mods/
 cp ntamas-layout/layouts/ntamas.json ~/.config/herdr-app/layouts/
 herdr-app do layout.switch '{"name":"ntamas"}'

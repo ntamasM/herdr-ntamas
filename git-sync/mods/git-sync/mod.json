@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "title": "Git sync",
+  "overlay": { "kind": "dialog", "width": 420, "height": 150 },
+  "palette": [{ "title": "Git: pull / push / sync…", "command": "mod.open", "args": { "name": "git-sync" }, "words": "git pull push sync publish upstream fetch" }]
+}

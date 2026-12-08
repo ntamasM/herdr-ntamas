@@ -8,7 +8,7 @@ export async function resolve(spec, ctx, next) {
   if (["gpui-kit", "gpui-base", "herdr"].includes(spec)) return { url: "data:text/javascript,export const div=0,h_flex=0,exec=0,window=0;", shortCircuit: true };
   return next(spec, ctx);
 }`));
-const { syncAction, syncCommands } = await import("../ntamas-layout/mods/panel-arrange/sync.js");
+const { syncAction, syncCommands } = await import("../git-sync/mods/git-sync/sync.js");
 
 const s = (o) => ({ branch: "main", upstream: "origin/main", remote: null, ahead: 0, behind: 0, ...o });
 
