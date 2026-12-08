@@ -7,6 +7,7 @@
 //   files-panel    Herdr's files   + collapse button, icon rail, closed state from the layout
 //   changes-panel  Herdr's changes + the same
 //   ntamas-side    Herdr's sheet-side (sidebar) with space groups (space-groups/)
+//   ntamas-menu    Herdr's menu (right-click menus) with "Move to ‹space›" for tabs
 //   ntamas-tabs    Herdr's sheet-tabs without the Files / Changes buttons
 //                  (those panels carry their own now) and without hiding the old panel
 
@@ -159,11 +160,10 @@ cloneMod("sheet-tabs", "ntamas-tabs", {
     // Its room: from the dock's left edge to the window buttons.
     text = patch(text, `const tabWidth = tabRoom - (`,
       `const __liftW = __lift ? Math.max(0, __lift.outer - right - (w?.buttons ? captionWidth + (compact ? 0 : 16) : 0)) : 0;\n    const tabWidth = tabRoom - __liftW - (`, where);
-    // Dragging a tab onto a space in the sidebar moves it there (move-tab.js).
-    text = patch(text, `import { View`, `import { dragTick as __dragTick } from "./move-tab.js";\nimport { View`, where);
-    text = patch(text, `.on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; })`,
-      `.on_window_mouse_move(e => { if (e.pressed_button !== "left") this.pressed = null; __dragTick(this.pressed, space?.id); })`, where);
-    text = patch(text, `.child(div().flex_1())`, `.child(div().flex_1()).when(__liftW > 0, el => el.child(__liftTitle(__lift, __liftW, t))).when(Boolean(__tucked), el => el.child(__tucked))`, where);
+    // A tab's right-click menu is ntamas-menu, with "Move to ‹space›" (move-tab.js).
+    text = patch(text, `import { View`, `import { menuHeight as __menuHeight } from "./move-tab.js";\nimport { View`, where);
+    text = patch(text, `openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } })`,
+      `openOverlay({ mod: "ntamas-menu", kind: "popup", width: 220, height: __menuHeight(c.id), props: { tab: "tab", target: { id: c.id, space: space.id } } })`, where);    text = patch(text, `.child(div().flex_1())`, `.child(div().flex_1()).when(__liftW > 0, el => el.child(__liftTitle(__lift, __liftW, t))).when(Boolean(__tucked), el => el.child(__tucked))`, where);
     return text;
   },
   extra: [["arrange.js", arrangeCopy], ["lift.js", "// Generated copy of ntamas-layout/mods/panel-arrange/lift.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "lift.js"), "utf8")], moveTabCopy, ...chevrons,
@@ -185,10 +185,6 @@ cloneMod("sheet-side", "ntamas-side", {
   patchFiles: {
     "spaces.js": (text, where) => {
       text = patch(text, `import { div, svg } from "gpui-kit";`, `import { div, svg } from "gpui-kit";\nimport { sortRows as __sortRows, groupRows as __groupRows, adoptGroup as __adoptGroup, menuExtraHeight as __menuExtraHeight } from "./view.js";`, where);
-      // A tab dragged from the tab bar drops onto a space (move-tab.js).
-      text = patch(text, `import { v_flex, h_flex } from "gpui-base";`, `import { v_flex, h_flex } from "gpui-base";\nimport { dropTarget as __dropTarget } from "./move-tab.js";`, where);
-      text = patch(text, `return collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp);`,
-        `return __dropTarget(collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp), r.w, t);`, where);
       text = patch(text, `mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id }`,
         `mod: "ntamas-side", kind: "popup", width: 216, height: 260 + __menuExtraHeight(w.id), props: { menu: "space", space: w.id }`, where);
       // Herdr's order follows the groups, so next/previous space and the shortcuts match the list.
@@ -207,6 +203,26 @@ cloneMod("sheet-side", "ntamas-side", {
       return text;
     },
   },
-  extra: [groupsCopy("groups.js"), groupsCopy("view.js"), moveTabCopy,
+  extra: [groupsCopy("groups.js"), groupsCopy("view.js"),
     ["mod.json", JSON.stringify({ place: "none", title: "Sidebar (with space groups)" }) + "\n"]],
+});
+
+// Right-click menus with "Move to ‹space›" for a tab (the tab bar opens this copy for tabs).
+cloneMod("menu", "ntamas-menu", {
+  patchMain: (text, where) => {
+    text = patch(text, `import { View, div, svg } from "gpui-kit";`, `import { View, div, svg } from "gpui-kit";` + "\n" + `import { moveItems as __moveItems, moveTab as __moveTab } from "./move-tab.js";`, where);
+    text = patch(text, `["New tab", "tab.new", { space: tg.space }],`, `["New tab", "tab.new", { space: tg.space }], ...__moveItems(tg.id),`, where);
+    // A popup's work stops when it closes (any click elsewhere closes it), so the move runs in a
+    // small dialog of this same mod: props { move: { id, space }, label }. It closes when done.
+    text = patch(text, `closeOverlay(props()?.overlay);`,
+      `if (it[1] === "ntamas.move-tab") { closeOverlay(props()?.overlay); openOverlay({ mod: "ntamas-menu", kind: "dialog", width: 320, height: 64, props: { move: it[2], label: it[0].replace("Move to", "Moving tab to") + "…" } }); return; }` + "\n" + `    closeOverlay(props()?.overlay);`, where);
+    text = patch(text, `  init(_props, cx) {`,
+      `  init(_props, cx) {` + "\n" + `    const __m = props()?.move;` + "\n" + `    if (__m) { this.moving = props().label ?? "Moving tab…"; __moveTab(__m.id, __m.space, cx, () => closeOverlay(props()?.overlay)); return; }`, where);
+    text = patch(text, `const list = items(props(), this.git);`,
+      `if (this.moving) return h_flex().size_full().px(18).items_center().bg(t.popover).text_size(13).text_color(t.foreground).child(this.moving);` + "\n" + `    const list = items(props(), this.git);`, where);
+    text = patch(text, `const name = command.endsWith(".close")`, `const name = command === "ntamas.move-tab" ? "layers" : command.endsWith(".close")`, where);
+    text = patch(text, `(it[1].endsWith(".close") ||`, `(it[1].endsWith(".close") || (it[1] === "ntamas.move-tab" && list[i - 1][1] !== "ntamas.move-tab") ||`, where);
+    return text;
+  },
+  extra: [moveTabCopy, ["mod.json", JSON.stringify({ place: "none", title: "Menus (with Move to space)" }) + "\n"]],
 });

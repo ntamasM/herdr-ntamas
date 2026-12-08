@@ -7,7 +7,6 @@
 import { div, svg } from "gpui-kit";
 import { sortRows as __sortRows, groupRows as __groupRows, adoptGroup as __adoptGroup, menuExtraHeight as __menuExtraHeight } from "./view.js";
 import { v_flex, h_flex } from "gpui-base";
-import { dropTarget as __dropTarget } from "./move-tab.js";
 import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
@@ -417,7 +416,7 @@ export class SpaceList {
     const fromIndex = this.pressed === null ? -1 : sp.findIndex(s => s.id === this.pressed);
     const draw = r => {
       const fill = markFill(t, colors[r.w.id]);
-      return __dropTarget(collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp), r.w, t);
+      return collapsed ? this.compact(r, t, fill) : this.row(r, t, fill, fromIndex, sp);
     };
     // Where the active space's row lands among the children this returns: the list scrolls by its direct
     // children, and machine headers, login notes and loading rows count too.

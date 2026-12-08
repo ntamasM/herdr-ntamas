@@ -1,6 +1,6 @@
-// Moves a tab to another space by dragging it from the tab bar onto a space in
-// the sidebar. Copied into ntamas-tabs (drag source) and ntamas-side (drop
-// target) by scripts/make-clones.mjs.
+// Moves a tab to another space: "Move to ‹space›" in a tab's right-click menu
+// (ntamas-menu, which stays open showing "Moving…" until it is done; ntamas-tabs
+// sizes that menu). Copied into both by scripts/make-clones.mjs.
 //
 // Herdr has no "move tab to space" command, but it shows every terminal where
 // its labels say (herdr.space, herdr.tab), and a tab id it doesn't know becomes
@@ -8,43 +8,34 @@
 // keeps running, the old tab closes), then relabel them with the target space
 // and one new tab id: Herdr adopts them there, still running, history and all.
 // Park must come first: a terminal relabeled while it still has a pane stays put.
-import { panes, spaces, run, hc, shared, setShared } from "herdr";
+import { panes, spaces, run, hc } from "herdr";
 
-export const DRAG = "ntamas.tab-drag";
+export const COMMAND = "ntamas.move-tab";
 
 const hex = (n) => Array.from({ length: n }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
-const machineOf = (id) => (id.includes("/") ? id.split("/")[0] : null);
+// Labels use ids local to the terminal's machine: strip a remote space's "<machine>/".
 const localId = (id) => (id.includes("/") ? id.slice(id.indexOf("/") + 1) : id);
 
-/** The tab bar calls this on every window mouse move: publishes the tab being dragged, clears it after. */
-export function dragTick(pressed, space) {
-  const now = shared(DRAG);
-  if (pressed && space && now?.tab !== pressed) setShared(DRAG, { tab: pressed, space });
-  else if (!pressed && now) setShared(DRAG, null);
+/** The tab menu's "Move to ‹space›" items: [label, command, args] like Herdr's menu items. */
+export function moveItems(tabId) {
+  const sp = spaces();
+  const from = sp.find((s) => s.tabs.some((x) => x.id === tabId));
+  if (!from) return [];
+  const hasTerminal = panes().some((p) => p.tab === tabId && p.terminal);
+  if (!hasTerminal) return [];
+  return sp.filter((s) => s.id !== from.id && (s.machine ?? null) === (from.machine ?? null)).slice(0, 12)
+    .map((s) => [`Move to ${s.name}`, COMMAND, { id: tabId, space: s.id }]);
 }
 
-/** Wraps a space's row in the sidebar: highlights it while a tab is dragged over it, and takes the drop. */
-export function dropTarget(el, w, t) {
-  const drag = shared(DRAG);
-  const can = Boolean(drag) && drag.space !== w.id && (machineOf(drag.tab) ?? null) === (w.machine ?? null);
-  if (!can) return el;
-  return el
-    .hover((s) => s.bg(t.accent + "33"))
-    .on_mouse_up("left", (_e, cx) => {
-      setShared(DRAG, null);
-      cx.stop_propagation();
-      moveTab(drag.tab, w.id, cx);
-    });
-}
-
-export function moveTab(tabId, spaceId, cx) {
+/** `done` runs at the end, moved or not. */
+export function moveTab(tabId, spaceId, cx, done = () => {}) {
   const sp = spaces();
   const from = sp.find((s) => s.tabs.some((x) => x.id === tabId));
   const to = sp.find((s) => s.id === spaceId);
-  if (!from || !to || from.id === to.id || (from.machine ?? null) !== (to.machine ?? null)) return;
+  if (!from || !to || from.id === to.id || (from.machine ?? null) !== (to.machine ?? null)) return done();
   const tab = from.tabs.find((x) => x.id === tabId);
   const terminals = panes().filter((p) => p.tab === tabId && p.terminal).map((p) => p.terminal);
-  if (!terminals.length) return; // a tab with only mod panes has no terminal to carry
+  if (!terminals.length) return done(); // a tab with only mod panes has no terminal to carry
   const newTab = "tb" + hex(32);
   const prefix = to.machine ? `${to.machine}/` : "";
   cx.spawn(async (cx) => {
@@ -70,6 +61,14 @@ export function moveTab(tabId, spaceId, cx) {
       run("tab.select", { id: prefix + newTab });
     } catch (e) {
       console.error(`[ntamas] moving tab ${tabId} to ${spaceId} failed: ${e}`);
+    } finally {
+      done();
     }
   });
+}
+
+/** The tab menu's height: Rename, New tab, the Move items, Close, with separators. */
+export function menuHeight(tabId) {
+  const n = moveItems(tabId).length;
+  return 10 + 3 * 31 + 9 + (n ? 9 + n * 31 : 0);
 }
