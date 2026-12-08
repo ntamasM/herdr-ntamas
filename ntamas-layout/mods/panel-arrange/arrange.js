@@ -14,8 +14,9 @@
 //   right    the "dock-right" column, right of the terminals
 //   bottom   under the terminals (the "center" column, after "main")
 // Panels in the sidebar and the docks stack top to bottom and share the
-// height; under the terminals each has its own height. A dock holding only
-// closed panels becomes a 44 px rail of icons. Files or Changes at the top
+// height; under the terminals each has its own height. A left dock holding
+// only closed panels becomes a 44 px rail of icons; a right one is hidden and
+// its panels get buttons in the tab bar ("tucked", like Herdr's own panel). Files or Changes at the top
 // of the right dock is "lifted": its title row is drawn in the tab bar (by
 // ntamas-tabs) instead, and closed it shrinks to nothing under that title.
 // Plus `flip`: the sidebar on the right edge of the window.
@@ -99,6 +100,14 @@ function liftable(arr, closed) {
   return first;
 }
 
+/** The right dock's panels when they are all closed (the dock is hidden): buttons in the tab bar. */
+export function tuckedUnits(tree) {
+  if (find(tree, "panel")) return [];
+  const arr = readArrangement(tree), closed = readClosed(tree);
+  const units = arr.slots.right ?? [];
+  return units.length && units.every((u) => CLOSABLE.includes(u) && closed[u]) ? units : [];
+}
+
 /** Files or Changes when it is at the top of an open right dock: its title goes in the tab bar. */
 export function liftedUnit(tree) {
   if (find(tree, "panel")) return null;
@@ -118,13 +127,14 @@ export function readClosed(tree) {
   return out;
 }
 
-/** "full", "strip" (closed: title row only), "lifted" (closed, title in the tab bar) or "rail" (closed, in a dock of only closed panels: an icon). */
+/** "full", "strip" (closed: title row only), "lifted" (closed, title in the tab bar), "tucked" (closed, right dock hidden, a tab-bar button) or "rail" (closed, in a left dock of only closed panels: an icon). */
 export function unitMode(tree, unit) {
   const arr = readArrangement(tree);
   const closed = readClosed(tree);
   if (!CLOSABLE.includes(unit) || !closed[unit]) return "full";
   if (liftable(arr, closed) === unit) return "lifted";
   const slot = slotOf(arr, unit);
+  if (slot === "right" && arr.slots.right.every((u) => CLOSABLE.includes(u) && closed[u])) return "tucked";
   if ((slot === "left" || slot === "right") && arr.slots[slot].every((u) => CLOSABLE.includes(u) && closed[u])) return "rail";
   return "strip";
 }
@@ -213,7 +223,10 @@ export function applyArrangement(tree, arr, closed = {}) {
     const units = arr.slots[slot] ?? [];
     if (!units.length) { d.hidden = true; continue; }
     delete d.hidden;
-    if (units.every((u) => CLOSABLE.includes(u) && shut[u])) {
+    if (slot === "right" && units.every((u) => CLOSABLE.includes(u) && shut[u])) {
+      d.hidden = true;
+      if (d.size?.px === RAIL) { d.size = { px: DOCK }; d.min = 220; d.max = 900; }
+    } else if (units.every((u) => CLOSABLE.includes(u) && shut[u])) {
       d.size = { px: RAIL }; d.min = RAIL; d.max = RAIL;
     } else {
       if (!d.size?.px || d.size.px === RAIL) d.size = { px: DOCK };

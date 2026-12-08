@@ -438,10 +438,10 @@
                   "id": "dock-right",
                   "type": "column",
                   "size": {
-                    "px": 44
+                    "px": 368
                   },
-                  "min": 44,
-                  "max": 44,
+                  "min": 220,
+                  "max": 900,
                   "divider": {
                     "width": 1,
                     "color": "border",
@@ -479,7 +479,8 @@
                       "min": 34,
                       "max": 34
                     }
-                  ]
+                  ],
+                  "hidden": true
                 }
               ],
               "divider": {

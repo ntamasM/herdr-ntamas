@@ -140,12 +140,12 @@ cloneMod("sheet-tabs", "ntamas-tabs", {
       `const enabled = []; // ntamas: Files and Changes are movable panels with their own buttons`, where);
     text = patch(text, `this.syncPanel(space, panel, body, enabled, cx);`, `/* ntamas: the old Files / Changes panel is gone, nothing to sync */`, where);
     // The title of the panel at the top of the right dock goes in the tab bar, right above the dock.
-    text = patch(text, `import { View`, `import { liftInfo as __liftInfo, liftTitle as __liftTitle } from "./lift.js";\nimport { View`, where);
-    text = patch(text, `const enabled = []; // ntamas`, `const __lift = __liftInfo(root);\n    const enabled = []; // ntamas`, where);
+    text = patch(text, `import { View`, `import { liftInfo as __liftInfo, liftTitle as __liftTitle, tuckedButtons as __tuckedButtons } from "./lift.js";\nimport { View`, where);
+    text = patch(text, `const enabled = []; // ntamas`, `const __lift = __liftInfo(root), __tucked = __tuckedButtons(root, t);\n    const enabled = []; // ntamas`, where);
     // Its room: from the dock's left edge to the window buttons.
     text = patch(text, `const tabWidth = tabRoom - (`,
       `const __liftW = __lift ? Math.max(0, __lift.outer - right - (w?.buttons ? captionWidth + (compact ? 0 : 16) : 0)) : 0;\n    const tabWidth = tabRoom - __liftW - (`, where);
-    text = patch(text, `.child(div().flex_1())`, `.child(div().flex_1()).when(__liftW > 0, el => el.child(__liftTitle(__lift, __liftW, t)))`, where);
+    text = patch(text, `.child(div().flex_1())`, `.child(div().flex_1()).when(__liftW > 0, el => el.child(__liftTitle(__lift, __liftW, t))).when(Boolean(__tucked), el => el.child(__tucked))`, where);
     return text;
   },
   extra: [["arrange.js", arrangeCopy], ["lift.js", "// Generated copy of ntamas-layout/mods/panel-arrange/lift.js. Don't edit.\n" + readFileSync(join(mods, "panel-arrange", "lift.js"), "utf8")], ...chevrons,

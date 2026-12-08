@@ -10,11 +10,11 @@ const base = JSON.parse(readFileSync(new URL("../ntamas-layout/layouts/ntamas.js
 const ids = (node) => (node.children ?? []).map((c) => c.id);
 const at = (t, id) => find(t, id).node;
 
-test("the shipped layout is the default arrangement, Files and Changes closed on a right rail", () => {
+test("the shipped layout is the default arrangement, Files and Changes closed and the right dock hidden", () => {
   assert.ok(sameArrangement(readArrangement(base), DEFAULT));
   assert.deepEqual(readClosed(base), { files: true, changes: true });
-  assert.equal(unitMode(base, "files"), "rail");
-  assert.equal(at(base, "dock-right").size.px, 44);
+  assert.equal(unitMode(base, "files"), "tucked");
+  assert.equal(at(base, "dock-right").hidden, true);
   assert.equal(at(base, "dock-left").hidden, true);
   assert.equal(find(base, "panel"), null, "no combined panel any more");
 });
@@ -43,11 +43,17 @@ test("closing and opening one panel", () => {
   assert.equal(readClosed(shut).files, false, "the other one is left alone");
   const again = setClosed(shut, "changes", false);
   assert.equal(at(again, "changes").size.px, 300);
-  // Files alone on the right, closed: the dock becomes a rail.
-  const rail = setClosed(again, "files", true);
-  assert.equal(unitMode(rail, "files"), "rail");
-  assert.equal(at(rail, "dock-right").size.px, 44);
-  assert.equal(at(setClosed(rail, "files", false), "dock-right").size.px, 368);
+  // Files alone on the right, closed: the dock is hidden, keeping its width.
+  const tucked = setClosed(again, "files", true);
+  assert.equal(unitMode(tucked, "files"), "tucked");
+  assert.equal(at(tucked, "dock-right").hidden, true);
+  const back = setClosed(tucked, "files", false);
+  assert.equal(at(back, "dock-right").hidden, undefined);
+  assert.equal(at(back, "dock-right").size.px, 368);
+  // Alone on the left, closed: a rail of icons.
+  const left = setClosed(applyArrangement(back, move(readArrangement(back), "files", "left")), "files", true);
+  assert.equal(unitMode(left, "files"), "rail");
+  assert.equal(at(left, "dock-left").size.px, 44);
 });
 
 test("a dock with Spaces in it never becomes a rail", () => {
@@ -114,7 +120,7 @@ test("Files or Changes at the top of the right dock is lifted into the tab bar",
   const moved = applyArrangement(shut, move(DEFAULT, "files", "bottom"));
   assert.equal(at(moved, "files").size.px, 34);
   assert.equal(liftedUnit(moved), "changes");
-  // A rail (all closed) or Spaces on top: nothing lifted.
+  // All closed (the dock is hidden) or Spaces on top: nothing lifted.
   assert.equal(liftedUnit(base), null);
   assert.equal(liftedUnit(applyArrangement(open, move(DEFAULT, "spaces", "right", 0))), null);
 });

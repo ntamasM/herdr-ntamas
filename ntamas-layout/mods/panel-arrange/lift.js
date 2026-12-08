@@ -4,7 +4,9 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { layout, run, shared, setShared } from "herdr";
-import { liftedUnit, unitMode, setClosed, find, LABELS } from "./arrange.js";
+import { liftedUnit, tuckedUnits, unitMode, setClosed, find, LABELS } from "./arrange.js";
+
+const ICONS = { files: "mods/files/file.svg", changes: "mods/changes/changes.svg" };
 
 /** { unit, open, outer: px from the window's right edge to the dock's left edge } or null. */
 export function liftInfo(root) {
@@ -15,6 +17,18 @@ export function liftInfo(root) {
   const edge = body?.children?.[body.children.length - 1];
   const margin = edge && edge.id !== "sheet" && !edge.hidden ? edge.size?.px ?? 0 : 0;
   return { unit, open: unitMode(root, unit) === "full", outer: (dock?.size?.px ?? 368) + margin + 1 };
+}
+
+/** Buttons that open the right dock's closed panels (the dock is hidden then), or null. */
+export function tuckedButtons(root, t) {
+  const units = tuckedUnits(root);
+  if (!units.length) return null;
+  return h_flex().h_full().flex_none().items_center().gap(2).children(units.map((u) =>
+    h_flex().id("tucked-" + u).h(28).px(9).gap(6).flex_none().items_center().rounded(7).text_size(12.5).text_color(t.muted)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Open " + LABELS[u])
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); run("layout.set", { layout: setClosed(layout(), u, false) }); })
+      .child(svg(ICONS[u]).size(14)).child(LABELS[u])));
 }
 
 export function liftTitle(lift, width, t) {
