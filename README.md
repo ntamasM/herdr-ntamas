@@ -9,6 +9,7 @@ Mods and layouts for the [Herdr](https://herdr.dev) desktop app. Each top-level 
 | [`tab-mover`](tab-mover/) | mod | Move a tab to another space with its programs still running: **Move tab to space…** in the palette, or **Move to ‹space›** in a tab's right-click menu (with `ntamas-layout`). |
 | [`git-sync`](git-sync/) | mod | Pull / Push / Sync / Publish for the focused terminal's repo, shown only when there's something to do: **Git: pull / push / sync…** in the palette, and as a bar in the Changes panel (with `ntamas-layout`). |
 | [`space-groups`](space-groups/) | mod | Groups in the Spaces list: named, colored, foldable sections. Make one with the folder button by "Spaces" or a space's right-click menu; drag spaces onto a group's header; double-click or right-click a header to rename, recolor, reorder or delete it. Drawn by `ntamas-side`, the ntamas layout's sidebar, so it needs `ntamas-layout`. |
+| [`shell-history`](shell-history/) | shell hook | Warp-style history for the PowerShell prompt: ghost-text prediction of the next command (PSReadLine 2.1+), and Up arrow opens a list of past commands under the prompt with how long ago each ran. Type to filter, Enter runs, Tab edits. |
 
 Built and tested on Herdr 0.1.20 / herdr-core 0.1.23, Windows 11. The code also covers macOS/Linux and remote machines (POSIX shells), but those paths are untested.
 
@@ -48,9 +49,18 @@ hp=~/.config/herdr-app/mods/path-picker/shell/herdr-cd.zsh
 
 Both bind `Ctrl+Alt+Shift+F12` (a PSReadLine handler, a ZLE widget) and do nothing outside Herdr. Without them the picker still works by typing a line that erases itself.
 
+For `shell-history`, copy `shell-history/shell` to `~/.config/herdr-app/shell/shell-history` and add this to your `$PROFILE`:
+
+```powershell
+$hh = Join-Path $HOME '.config\herdr-app\shell\shell-history\history.ps1'
+if (Test-Path $hh) { . $hh }
+```
+
+Ghost-text prediction needs PSReadLine 2.1+. PowerShell 7 already has it. On Windows PowerShell 5.1, which ships 2.0.0, the hook installs the latest PSReadLine for your user in the background the first time it loads (set `SHELL_HISTORY_NO_INSTALL=1` to skip that).
+
 Then merge `path-picker/keys.json` (`ctrl-shift-d` opens the picker) and `ntamas-layout/keys.json` (`ctrl-shift-a` arranges panels) into your `keys.json`. `ctrl-shift-l` switches back to your previous layout, and deleting the copied files removes everything.
 
-**What the mods do on your machine:** `path-picker` lists folders by running `cmd /c dir` (Windows) or `sh -c ls` (elsewhere, also on remote machines through herdr-core) and changes the terminal's folder through the PowerShell or zsh hook (a small file in the app home + a key chord) or by typing a `cd` line with `hc send`. No network access.
+**What the mods do on your machine:** `path-picker` lists folders by running `cmd /c dir` (Windows) or `sh -c ls` (elsewhere, also on remote machines through herdr-core) and changes the terminal's folder through the PowerShell or zsh hook (a small file in the app home + a key chord) or by typing a `cd` line with `hc send`. No network access, except `shell-history`'s one-time `Install-Module PSReadLine` from the PowerShell Gallery on Windows PowerShell 5.1.
 
 ## Development
 

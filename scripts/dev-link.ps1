@@ -2,6 +2,7 @@
 # Herdr's hot reload does not follow junctions/links, so files are copied:
 #   mods/<name>/          -> mods/<name>/          (mirrored, Herdr reloads on change)
 #   layouts/<name>.json   -> layouts/<name>.json
+#   <entry>/shell/        -> shell/<entry>/  (shell hooks, mirrored)
 #   keys.json             -> printed, merge it by hand (never overwritten)
 #
 # Usage:
@@ -53,6 +54,18 @@ function Sync-All {
           [IO.File]::WriteAllText($dest, $src); [IO.File]::WriteAllText($stamp, $hash)
           "synced  layouts\$($layout.Name)"
         }
+      }
+    }
+    # Shell hooks that aren't part of a mod: <entry>/shell/ -> shell/<entry>/
+    $shell = Join-Path $entry.FullName 'shell'
+    if (Test-Path $shell) {
+      $dest = Join-Path $appHome "shell\$($entry.Name)"
+      if ((Test-Path $dest) -and -not (Test-Path (Join-Path $dest $marker))) { Write-Warning "skip shell\$($entry.Name): exists and is not ours" }
+      elseif ($Remove) { if (Test-Path $dest) { Remove-Item $dest -Recurse -Force; "removed shell\$($entry.Name)" } }
+      else {
+        robocopy $shell $dest /MIR /NJH /NJS /NDL /NP /XF $marker | Out-Null
+        New-Item -ItemType File -Force (Join-Path $dest $marker) | Out-Null
+        "synced  shell\$($entry.Name)"
       }
     }
     $keys = Join-Path $entry.FullName 'keys.json'
